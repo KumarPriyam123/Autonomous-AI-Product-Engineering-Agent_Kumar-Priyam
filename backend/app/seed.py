@@ -75,9 +75,12 @@ def seed_knowledge(db: Session) -> None:
 
 
 def seed_all(db: Session) -> None:
+    from .demo.product_seed import seed_product_case
+
     seed_users(db)
     seed_knowledge(db)
     audit.record(db, action="system.seed", actor_type="system", payload={"users": len(DEMO_USERS)})
+    seed_product_case(db)
 
 
 def seed_if_empty() -> None:
