@@ -10,6 +10,8 @@ import json
 import random
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -112,10 +114,27 @@ class LLMRouter:
 
 
 _router: LLMRouter | None = None
+# Per-thread override: scripted demo replays run in a background thread with their own
+# FakeProvider and must not hijack the process-wide router that live runs use.
+_local = threading.local()
+
+
+@contextmanager
+def use_router(router: LLMRouter) -> Iterator[LLMRouter]:
+    """Route this thread's model calls through ``router`` for the duration of the block."""
+    prev = getattr(_local, "router", None)
+    _local.router = router
+    try:
+        yield router
+    finally:
+        _local.router = prev
 
 
 def get_router() -> LLMRouter:
     global _router
+    override = getattr(_local, "router", None)
+    if override is not None:
+        return override
     if _router is None:
         s = get_settings()
         if s.llm_provider == "fake":

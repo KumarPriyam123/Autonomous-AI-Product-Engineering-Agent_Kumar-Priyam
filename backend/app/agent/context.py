@@ -19,8 +19,8 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..knowledge import search as ksearch
 from ..llm.base import Turn
-from ..models import Case, CaseFact, Message, User
-from . import prompts
+from ..models import Case, CaseFact, Evidence, FixAttempt, Hypothesis, Message, User
+from . import learning, product, prompts
 from .actions import current_classification
 
 
@@ -53,8 +53,7 @@ def _requester_block(user: User) -> str:
     lines = [f"- name: {user.name}", f"- role: {user.role}", f"- team: {user.team or 'unknown'}"]
     if user.title:
         lines.append(f"- title: {user.title}")
-    for k, v in (user.profile or {}).items():
-        lines.append(f"- {k}: {_clip(str(v), 200)}")
+    lines += learning.profile_lines(user)
     return "\n".join(lines)
 
 
@@ -89,6 +88,9 @@ def state_block(db: Session, case: Case, *, max_facts: int = 40) -> str:
     else:
         parts.append("(none recorded yet)")
 
+    parts += investigation_block(db, case)
+    parts += product.state_lines(db, case)
+
     parts += ["", "Requester profile (already known: never ask for these):", _requester_block(case.requester)]
 
     query = " ".join(filter(None, [case.title, case.summary, first_user.content if first_user else ""]))
@@ -100,8 +102,41 @@ def state_block(db: Session, case: Case, *, max_facts: int = 40) -> str:
             parts.append(f"- #{h.item.id} [{h.item.kind}, authority {h.item.authority}]{flag} {h.item.title}")
     else:
         parts.append("(no obvious matches)")
+    lessons = learning.lessons_for(db, query, limit=3)
+    if lessons:
+        parts += ["", "Lessons from past human feedback (apply when relevant; current rules win):"]
+        parts += [f"- L{h.item.id}: {learning.lesson_gist(h.item)}" for h in lessons]
+    if case.reopen_count:
+        parts += ["", f"REOPENED {case.reopen_count}x: the requester said it was not solved. Address the "
+                      "not_solved_reason fact first."]
     parts.append("=== END CASE STATE ===")
     return "\n".join(parts)
+
+
+def investigation_block(db: Session, case: Case, *, max_evidence: int = 25) -> list[str]:
+    """Hypotheses, evidence and fix attempts, so a later run continues where the last one stopped."""
+    hyps = list(db.execute(select(Hypothesis).where(Hypothesis.case_id == case.id).order_by(Hypothesis.rank,
+                                                                                            Hypothesis.id)).scalars())
+    ev = list(db.execute(select(Evidence).where(Evidence.case_id == case.id).order_by(Evidence.id)).scalars())
+    fixes = list(db.execute(select(FixAttempt).where(FixAttempt.case_id == case.id)
+                            .order_by(FixAttempt.attempt_no)).scalars())
+    if not (hyps or ev or fixes):
+        return []
+    out = ["", "Hypotheses (id, status, evidence for / against):"]
+    out += [f"- H{h.id} [{h.status}] {_clip(h.statement, 200)} (for {h.evidence_for or '-'}, against "
+            f"{h.evidence_against or '-'})" for h in hyps] or ["(none yet)"]
+    out += ["", f"Evidence collected ({len(ev)}; newest last; cite by id):"]
+    if len(ev) > max_evidence:
+        out.append(f"({len(ev) - max_evidence} older items omitted)")
+    out += [f"- E{e.id} {e.tool}: {_clip(e.summary, 220)}" for e in ev[-max_evidence:]] or ["(none yet)"]
+    if fixes:
+        out += ["", "Fix attempts:"]
+        for f in fixes:
+            summ = f.edits[0].get("summary", "") if f.edits else ""
+            res = "untested" if f.test_passed is None else ("tests passed" if f.test_passed else "tests failed")
+            out.append(f"- attempt {f.attempt_no} (id {f.id}) [{f.status}, {res}] {_clip(summ, 160)}"
+                       + (f" PR: {f.pr_url}" if f.pr_url else ""))
+    return out
 
 
 def build_system(db: Session, case: Case) -> tuple[str, int]:
@@ -125,6 +160,11 @@ def _render_message(m: Message) -> tuple[str, str]:
         if kind == "classification":
             who = meta.get("actor_name") or meta.get("decided_by", "agent")
             text += f" (by {who}, trigger {meta.get('trigger')}): {meta.get('rationale', '')}"
+        elif kind == "conflict_resolved":
+            text += f" Decision now agreed on {meta.get('topic')}: \"{meta.get('statement', '')}\". " \
+                    f"Reason: {meta.get('rationale', '')}"
+        elif kind == "approval_decided" and meta.get("reason"):
+            text += f" Reason: {meta.get('reason')}"
         return "user", text
     who = m.author
     label = f"{who.name} ({who.role}, {who.team})" if who else "user"

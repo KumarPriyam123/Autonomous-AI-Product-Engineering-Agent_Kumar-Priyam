@@ -6,16 +6,30 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from ..agent import actions
+from ..agent import actions, learning
 from ..agent.dispatch import dispatch
+from ..agent.policy import get_policy
 from ..core import audit, events
 from ..core.rbac import has_permission
 from ..core.security import CurrentUser, require
 from ..db import get_db
-from ..models import AgentStep, AuditLog, Case, CaseFact, CaseParticipant, Classification, Feedback, Message, User
+from ..models import (
+    AgentStep,
+    AuditLog,
+    Case,
+    CaseFact,
+    CaseParticipant,
+    Classification,
+    Evidence,
+    Feedback,
+    FixAttempt,
+    Hypothesis,
+    Message,
+    User,
+)
 from ..schemas import (
     AuditOut,
     CaseCreateIn,
@@ -23,7 +37,11 @@ from ..schemas import (
     CaseSummaryOut,
     ClassificationOut,
     ClassificationOverrideIn,
+    EvidenceOut,
     FactOut,
+    FixAttemptOut,
+    HypothesisOut,
+    InvestigationOut,
     MessageIn,
     MessageOut,
     StepOut,
@@ -34,8 +52,7 @@ DB = Annotated[Session, Depends(get_db)]
 
 
 def _next_key(db: Session) -> str:
-    n = db.execute(select(func.count(Case.id))).scalar() or 0
-    return f"CR-{1001 + n}"
+    return actions.next_case_key(db)
 
 
 def can_view(db: Session, user: User, case: Case) -> bool:
@@ -94,6 +111,9 @@ def get_case(case_id: int, db: DB, user: CurrentUser) -> CaseDetailOut:
     out.messages = [MessageOut.model_validate(m) for m in msgs]
     out.classifications = [ClassificationOut.model_validate(c) for c in cls]
     out.facts = [FactOut.model_validate(f) for f in facts]
+    if user.id == case.requester_id or has_permission(user.role, "case.read_all"):
+        out.requester_memory = [{"key": k, **(v if isinstance(v, dict) else {"value": str(v)})}
+                                for k, v in (case.requester.profile or {}).items()]
     return out
 
 
@@ -129,9 +149,14 @@ def override_classification(case_id: int, body: ClassificationOverrideIn, db: DB
         decided_by="human", actor_name=user.name, actor_id=user.id,
         emit=lambda ev, data: pending.append((ev, data)),
     )
-    db.add(Feedback(case_id=case.id, target_type="classification", target_id=prev.id if prev else row.id,
-                    user_id=user.id, verdict="correction",
-                    correction=f"{prev.label if prev else 'unclassified'} -> {body.label}: {body.reason}"))
+    fb = Feedback(case_id=case.id, target_type="classification", target_id=prev.id if prev else row.id,
+                  user_id=user.id, verdict="correction",
+                  correction=f"{prev.label if prev else 'unclassified'} -> {body.label}: {body.reason}")
+    db.add(fb)
+    db.flush()
+    if prev:  # a human correction of the agent's call is a lesson for similar future requests
+        learning.lesson_from_override(db, case, user, old=prev.label, new=body.label, reason=body.reason,
+                                      feedback_id=fb.id)
     db.commit()
     db.refresh(row)
     for ev, data in pending:
@@ -144,6 +169,22 @@ def override_classification(case_id: int, body: ClassificationOverrideIn, db: DB
 def list_steps(case_id: int, db: DB, user: CurrentUser) -> list[AgentStep]:
     load_case(db, user, case_id)
     return list(db.execute(select(AgentStep).where(AgentStep.case_id == case_id).order_by(AgentStep.id)).scalars())
+
+
+@router.get("/{case_id}/investigation", response_model=InvestigationOut)
+def investigation(case_id: int, db: DB, user: CurrentUser) -> InvestigationOut:
+    """Evidence, hypotheses and fix attempts for the investigation workspace."""
+    load_case(db, user, case_id)
+
+    def all_of(model, order):
+        return list(db.execute(select(model).where(model.case_id == case_id).order_by(*order)).scalars())
+
+    return InvestigationOut(
+        hypotheses=[HypothesisOut.model_validate(h) for h in all_of(Hypothesis, (Hypothesis.rank, Hypothesis.id))],
+        evidence=[EvidenceOut.model_validate(e) for e in all_of(Evidence, (Evidence.id,))],
+        fix_attempts=[FixAttemptOut.model_validate(f) for f in all_of(FixAttempt, (FixAttempt.attempt_no,))],
+        max_fix_attempts=int(get_policy().budgets.get("max_fix_attempts", 3)),
+    )
 
 
 @router.get("/{case_id}/timeline", response_model=list[AuditOut])

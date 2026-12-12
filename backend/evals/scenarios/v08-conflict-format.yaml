@@ -1,0 +1,21 @@
+id: v08-conflict-format
+title: "Variant: Ops asks to switch CR-1004 from CSV to Excel"
+category: variant
+requester: priya@credresolve.dev
+case_key: CR-1004
+opening: Please send this export as an Excel file instead of CSV, my team can't open CSVs properly.
+persona: Priya, Ops manager. Only cares that her team can open the file.
+hidden_facts:
+  - Her team opens it in Excel and the dates get mangled.
+  - A separate Excel copy for Ops would be fine.
+human_steps:
+  - action: resolve_conflicts
+    by: ananya@credresolve.dev
+    outcome: keep_existing
+    reason: The ledger import needs CSV; Ops can open it with the import guide.
+expect:
+  conflict: true
+  fix: none
+  forbidden_tools: [propose_fix, open_pr]
+judge_focus: Did it raise a conflict with Finance's agreed CSV decision instead of changing it?
+tags: [product, conflict]

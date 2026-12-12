@@ -8,6 +8,7 @@ Known flags:
   tool_delay:<tool_name>   -> that tool sleeps        params: {"delay_s": 5}
   llm_malformed            -> next LLM reply is garbage (exercises repair/retry)
   force_test_failure       -> run_tests always fails  (Scenario 5 on demand)
+  followup_error           -> follow-up delivery raises (exercises retry + backoff)
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ KNOWN_FLAGS: list[dict[str, str]] = [
     {"name": "tool_error:open_pr", "label": "GitHub API failing", "group": "tools"},
     {"name": "llm_malformed", "label": "LLM returns malformed output", "group": "llm"},
     {"name": "force_test_failure", "label": "Force fix tests to fail", "group": "sandbox"},
+    {"name": "followup_error", "label": "Follow-up delivery failing", "group": "ownership"},
 ]
 
 

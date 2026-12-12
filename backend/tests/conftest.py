@@ -9,6 +9,11 @@ TMP = Path(__file__).parent / ".tmp"
 TMP.mkdir(exist_ok=True)
 os.environ["DATABASE_URL"] = f"sqlite:///{(TMP / 'test.db').as_posix()}"
 os.environ["LLM_PROVIDER"] = "fake"
+os.environ["GITHUB_TOKEN"] = ""  # never let tests reach the real GitHub
+os.environ["PATCHES_DIR"] = str(TMP / "patches")
+os.environ["KNOWLEDGE_EMBEDDINGS"] = "false"
+os.environ["FOLLOWUP_SCHEDULER"] = "false"
+os.environ["GITHUB_WEBHOOK_SECRET"] = "test-webhook-secret"
 os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-bytes-long"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

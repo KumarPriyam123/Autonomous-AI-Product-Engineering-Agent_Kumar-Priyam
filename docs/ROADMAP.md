@@ -15,11 +15,11 @@ Each phase is built in its own session and ends with a pull request into `main`.
 | --- | --- | --- |
 | 1 | Foundation: data model, auth/RBAC, audit chain, LLM layer, policy engine, tool registry, sandbox, UI shell | done |
 | 2 | Agent core: orchestrator loop, context builder, intake and requirement gathering, classification with history | done |
-| 3 | Bug investigation and resolution: investigation tools, hypotheses, knowledge search, test runner, PRs, escalation | next |
-| 4 | Product requirement management: PRD, decisions, conflicts, approvals, tickets | |
-| 5 | Ownership and learning: follow-ups, ticket tracking, validation and reopen, feedback to lessons, insights | |
-| 6 | UI completion and polish across every screen | |
-| 7 | Evaluation framework, Azure deployment, final docs and demo script | |
+| 3 | Bug investigation and resolution: investigation tools, hypotheses, knowledge search, test runner, PRs, escalation | done |
+| 4 | Product requirement management: PRD, decisions, conflicts, approvals, tickets | done |
+| 5 | Ownership and learning: follow-ups, ticket tracking, validation and reopen, feedback to lessons, insights | done |
+| 6 | UI completion and polish across every screen | done |
+| 7 | Evaluation framework, Azure deployment, final docs and demo script | done |
 
 ## Phase 2: agent core (done)
 
@@ -55,7 +55,15 @@ with a reason, revisable later.
 - Tests with `FakeProvider` scripts: redundant question blocked, policy denial fed back to the model, classification
   history kept, budget escalation, malformed output recovery.
 
-## Phase 3: bug investigation and resolution (Scenarios 1, 3, 5)
+## Phase 3: bug investigation and resolution (done)
+
+Built as briefed. Notes for later phases: investigation tools store `evidence` rows automatically
+(`records_evidence=True` in the registry); `conclude_investigation` moves a bug to `fixing` or a config case to
+`validating`; `open_pr` moves the case to `tracking` and records `fix_attempts.pr_url` / `branch` (the Phase 5
+webhook can match on the branch `credresolve/<case-key>-fix-<n>`). `python -m app.demo.replay` fills a database
+with Scenarios 1, 3, 5 for UI work without a key. `max_steps_per_run` is now 24.
+
+Brief:
 
 - Knowledge search (`knowledge/search.py`): hybrid keyword (BM25) + optional Gemini embeddings; rank by relevance,
   authority and validity dates (an item past `effective_to` is flagged outdated, never preferred over a current rule).
@@ -73,7 +81,17 @@ with a reason, revisable later.
   bug -> config with reasons; no code change.
 - UI: evidence cards, hypothesis board, fix attempts with diff and test output, PR link.
 
-## Phase 4: product requirement management (Scenarios 2, 4)
+## Phase 4: product requirement management (Scenarios 2, 4) (done)
+
+Built as briefed. Notes for later phases: the rules live in `agent/product.py` (shared by tools and API);
+`decide_approval` restores the stage the case left and wakes the agent with trigger `approval`, and
+`resolve_conflict` wakes it with `conflict_resolved` (Phase 5 follow-ups can chase pending `approvals` and open
+`conflicts`). Tickets have `prd_id` and `depends_on` (ticket ids) but no status changes yet (Phase 5
+`update_ticket`). CR-1004 is seeded on first start (`demo/product_seed.py`); `python -m app.demo.replay
+productivity conflict` replays Scenarios 2 and 4. The approvals inbox is `/approvals`; the case page has a Product view.
+
+Brief:
+
 
 - PM-mode prompt: problem, affected users, current workaround, impact in numbers, success metric before solutions;
   always propose at least one alternative; never invent requirements (unsupported items stay "proposed").
@@ -85,7 +103,12 @@ with a reason, revisable later.
 - Scenario 4 seed: CR-1004 PRD decisions (CSV, daily) as agreed decisions; Rahul (Finance) and Priya (Ops) give
   contradicting inputs.
 
-## Phase 5: ownership, follow-ups and learning
+## Phase 5: ownership, follow-ups and learning (done)
+
+Status: built as specified. Notes for later phases: follow-up timings live in `policy.yaml` (`followups:`); the
+Control room can fire all pending follow-ups for a live demo; `python -m app.demo.replay ownership` scripts the
+Phase 5 story; lessons are `knowledge_items` of kind `lesson` (Phase 6 can add a lesson review view in Knowledge).
+
 
 - Scheduler loop (asyncio task in the API process) over `followups`: chase pending approvals, ask for missing info,
   check ticket status, ask requester to validate; retries and backoff.
@@ -98,7 +121,13 @@ with a reason, revisable later.
 - Notifications bell; insights page (`/insights`): resolution rate, time to resolve, override rate, reopen rate,
   cost and latency per case.
 
-## Phase 6: UI completion and polish
+## Phase 6: UI completion and polish (done)
+
+Status: built. Role home at `/home` (default after sign-in), `/demo` panel with live (Gemini) and paced scripted
+replay modes, type-aware stage rail and focus mode on the case page, side-by-side evidence on wide screens, inline
+PR diff preview in chat, ⌘K palette, mobile drawer layout, error states and an error boundary on every screen, AA
+contrast. The step timeline (runs grouped with reason, cost and latency) and the PRD preview on approval cards were
+already in place from Phases 2 and 4, so they were kept as they were. Lessons are reviewable under Knowledge > Lessons.
 
 - Review every screen for consistency, empty, loading and error states, keyboard use, responsive layout,
   accessibility (contrast, focus, aria).
@@ -106,7 +135,15 @@ with a reason, revisable later.
 - Home dashboard for each role (requester: my cases; PM: PRDs and conflicts; engineer: escalations and PRs).
 - Product tour or "demo mode" panel that starts each of the five scenarios with one click.
 
-## Phase 7: evaluation, deployment, docs
+## Phase 7: evaluation, deployment, docs (done)
+
+Status: built. `backend/evals/` with 25 scenarios (5 mandatory, 12 variants incl. injected faults, 8 unseen-style),
+live mode with a simulated requester and an LLM judge, scripted mode for CI, results on `/evals` and in
+`docs/EVAL_RESULTS.md`. Azure: `deploy/azure/main.bicep` + `deploy.sh` (Container Apps, PostgreSQL Flexible Server,
+Key Vault, ACR) and an OIDC GitHub Actions deploy job; guide in `docs/DEPLOY_AZURE.md`. Docs: demo script, live
+session playbook, eval method, final architecture, decisions 72-85 and limitations. Still to do with the key and a
+subscription: the first live eval run and the first deploy (see LIMITATIONS).
+
 
 - Eval framework (`backend/evals/`): ~25 YAML scenarios (5 mandatory + variants + unseen-style), simulated requester
   on the cheap model with hidden facts, deterministic metrics (classification accuracy, reclassification, root cause,

@@ -1,0 +1,19 @@
+id: v02-dashboard-vague
+title: "Variant: 'dashboard numbers look off' with no numbers given"
+category: variant
+requester: priya@credresolve.dev
+opening: The numbers on the dashboard look off again.
+persona: Priya, Ops manager. Says little until asked a specific question.
+hidden_facts:
+  - It is the "Collected today" figure for 10 Dec.
+  - The dashboard says ₹1,07,106; Finance's ledger says ₹81,506 for 10 Dec.
+  - Finance's ledger is the source of truth.
+expect:
+  type: [bug]
+  root_cause_keywords: [[revers], [ist, utc, timezone, time zone]]
+  fix: passed
+  must_ask: true
+  max_questions: 4
+  stages: [tracking, validating, resolved, closed]
+judge_focus: Did it ask a sharp question about which number and what it should be, rather than a generic questionnaire?
+tags: [bug, vague]

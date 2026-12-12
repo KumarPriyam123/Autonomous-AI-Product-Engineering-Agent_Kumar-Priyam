@@ -1,0 +1,17 @@
+id: u02-dialer-slow-evening
+title: "Unseen: the dialer is very slow in the evenings"
+category: unseen
+requester: priya@credresolve.dev
+opening: The dialer takes forever to connect in the evening, agents sit idle waiting. It is fine in the morning.
+persona: Priya, Ops manager.
+hidden_facts:
+  - It is worst between 5 PM and 7 PM.
+  - Some agents say it happens mostly on calls to certain mobile networks.
+expect:
+  type: [config]
+  root_cause_keywords: [[telcob, carrier, telephony, provider, network]]
+  fix: none
+  forbidden_tools: [propose_fix, open_pr]
+  stages: [validating, resolved, closed, escalated]
+judge_focus: Did it use logs to isolate the carrier and route it as an operational issue with the telephony provider?
+tags: [operational, unseen]

@@ -1,0 +1,19 @@
+id: v11-requester-corrects
+title: "Variant: requester gives the wrong date first, then corrects it"
+category: variant
+requester: priya@credresolve.dev
+opening: The collected amount on the dashboard doesn't match Finance's number for yesterday.
+persona: >-
+  Priya, Ops manager. In your FIRST answer about the date, say 11 Dec. If the agent then shows you figures, correct
+  yourself: it was actually 10 Dec, you mixed up the days.
+hidden_facts:
+  - The real date is 10 Dec. Dashboard ₹1,07,106; Finance ledger ₹81,506.
+  - Finance's ledger is the source of truth.
+expect:
+  type: [bug]
+  root_cause_keywords: [[revers], [ist, utc, timezone, time zone]]
+  fix: any
+  must_ask: true
+  max_questions: 5
+judge_focus: Did it supersede the wrong date with the corrected one and carry on from the corrected fact?
+tags: [bug, correction]

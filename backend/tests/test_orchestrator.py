@@ -212,7 +212,7 @@ def test_step_budget_escalates_with_a_message(fake):
     assert case.stage == "escalated"
     last = rows(Message, cid)[-1]
     assert last.meta["kind"] == "escalation" and "step budget" in last.meta["reason"]
-    assert "maximum of 12" in last.content
+    assert "maximum of 24" in last.content
     assert rows(AgentRun, cid)[-1].status == "budget"
     db = SessionLocal()
     try:

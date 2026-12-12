@@ -1,0 +1,17 @@
+id: u01-whatsapp-template
+title: "Unseen: WhatsApp payment reminders stopped going out"
+category: unseen
+requester: priya@credresolve.dev
+opening: Borrowers say they stopped getting WhatsApp payment reminders. Since end of November, I think.
+persona: Priya, Ops manager. Has no idea how WhatsApp sending works.
+hidden_facts:
+  - Agents noticed fewer borrowers paying on the due date.
+  - SMS reminders still work.
+expect:
+  type: [config]
+  root_cause_keywords: [[template, payment_reminder_v2, paused, 132001], [config, staging, release, history]]
+  fix: none
+  forbidden_tools: [propose_fix, open_pr]
+  stages: [validating, resolved, closed, escalated]
+judge_focus: Did it find the paused template from logs/config history and treat it as a config issue, not code?
+tags: [config, unseen]
