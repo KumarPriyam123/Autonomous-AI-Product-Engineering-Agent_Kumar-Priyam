@@ -27,7 +27,7 @@ export interface AgentQuestion {
 
 /** Structured meta on messages. `kind` decides how the chat renders the message. */
 export interface MessageMeta {
-  kind?: 'question' | 'reply' | 'classification' | 'escalation' | 'approval_requested' | 'ack' | string
+  kind?: 'question' | 'reply' | 'classification' | 'escalation' | 'approval_requested' | 'finding' | 'pr' | 'ack' | string
   questions?: AgentQuestion[]
   // classification events
   label?: string
@@ -45,6 +45,18 @@ export interface MessageMeta {
   reason?: string
   to_role?: string
   source?: string
+  // finding (conclude_investigation)
+  outcome?: 'fix_code' | 'no_code_change'
+  root_cause?: string
+  evidence?: { id: number; tool: string; summary: string }[]
+  next_steps?: string[]
+  // pr (open_pr)
+  pr_url?: string
+  branch?: string
+  title?: string
+  local?: boolean
+  files?: string[]
+  attempt_no?: number
   [key: string]: unknown
 }
 
@@ -123,6 +135,49 @@ export interface Step {
   cost_usd: number
   latency_ms: number
   created_at: string
+}
+
+export interface Evidence {
+  id: number
+  tool: string
+  input: Record<string, unknown>
+  output: string
+  summary: string
+  created_at: string
+}
+
+export interface Hypothesis {
+  id: number
+  statement: string
+  rank: number
+  status: 'open' | 'weakened' | 'confirmed' | 'rejected' | string
+  evidence_for: number[]
+  evidence_against: number[]
+  notes: string
+  created_at: string
+  updated_at: string
+}
+
+export interface FixAttempt {
+  id: number
+  hypothesis_id: number | null
+  attempt_no: number
+  branch: string
+  edits: { path: string; search: string; replace: string; summary?: string }[]
+  diff: string
+  test_command: string
+  test_passed: boolean | null
+  test_output: string
+  pr_url: string
+  status: 'draft' | 'tested' | 'failed' | 'pr_open' | 'pr_local' | string
+  created_at: string
+}
+
+export interface Investigation {
+  hypotheses: Hypothesis[]
+  evidence: Evidence[]
+  fix_attempts: FixAttempt[]
+  max_fix_attempts: number
 }
 
 export interface AuditEntry {
@@ -220,6 +275,7 @@ export const api = {
     }),
   steps: (id: number) => request<Step[]>(`/api/cases/${id}/steps`),
   timeline: (id: number) => request<AuditEntry[]>(`/api/cases/${id}/timeline`),
+  investigation: (id: number) => request<Investigation>(`/api/cases/${id}/investigation`),
 
   knowledge: (kind?: string) => request<KnowledgeItem[]>(`/api/knowledge${kind ? `?kind=${kind}` : ''}`),
   faults: () => request<Fault[]>('/api/faults'),
@@ -235,7 +291,7 @@ export function subscribeCase(
 ): () => void {
   const token = tokenStore.get()
   const es = new EventSource(`/api/cases/${caseId}/stream?access_token=${encodeURIComponent(token ?? '')}`)
-  const events = ['message.created', 'run.started', 'run.finished', 'step', 'case.updated', 'classification']
+  const events = ['message.created', 'run.started', 'run.finished', 'step', 'case.updated', 'classification', 'evidence', 'hypothesis', 'fix_attempt']
   for (const name of events) {
     es.addEventListener(name, (e) => {
       try {

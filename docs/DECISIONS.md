@@ -2,6 +2,20 @@
 
 Approaches considered, rejected and implemented, with the reasoning. Newest first within each phase.
 
+## Phase 3: bug investigation and resolution
+
+| # | Decision | Chosen | Rejected, and why |
+| --- | --- | --- | --- |
+| 30 | Knowledge ranking | Field-weighted BM25 (title x3, tags x2, body) x authority; outdated or superseded items always below current ones; Gemini embeddings blended in (40 %) only when `KNOWLEDGE_EMBEDDINGS=true` | Embeddings by default: needs a key and quota for every search, and BM25 already finds the seeded rules; semantic search stays a switch |
+| 31 | Evidence | The tool gateway stores an `evidence` row for every investigation tool call (input, raw output, one-line summary) and returns its id | Letting the model summarise what it saw: hypotheses, classifications and PRs would cite claims nobody can check |
+| 32 | SQL safety | One SELECT/WITH statement, read-only connection, and an SQLite authorizer that denies every non-read action and turns masked columns into NULL | Regex-only checks or masking by output column name: `SELECT phone AS p` would leak; the authorizer works on the column actually read |
+| 33 | Root cause gate | `conclude_investigation` needs a confirmed hypothesis with evidence; `fix_code` only for bugs, `no_code_change` only after reclassifying away from bug | Letting the model jump to a fix: Scenario 3 must end with a reclassification and no code change |
+| 34 | Edits | Exact search/replace against the pristine sandbox per attempt; config files refused; existing tests may be extended but never weakened (the original text must survive in the replacement) | Free-form patches: hard to validate; allowing test edits would let a fix "pass" by deleting the rule it broke (Scenario 5) |
+| 35 | Attempt limit | `max_fix_attempts` from policy.yaml; when the last attempt fails, `run_tests` escalates to an engineer with a report built in code | Trusting the model to stop: an out-of-budget model may keep trying or give up silently |
+| 36 | Pull requests | GitHub Git Data API: one commit on a fresh branch from `main`, only `sandbox/collectx/` files, description with evidence; no token -> saved patch file and the agent says so | `git` subprocess in the container: needs credentials on disk and a clone; merging stays forbidden |
+| 37 | Step budget | `max_steps_per_run` raised from 12 to 24, and the in-run guard now limits reclassifications (2) instead of stage changes | 12 steps cannot cover classify -> investigate -> fix -> PR in one run; counting stage changes stopped normal progress |
+| 38 | Offline demo | `app/demo/scripted.py` replays Scenarios 1, 3, 5 through the real loop and tools with scripted model decisions (`python -m app.demo.replay`) | Faking tool output: would not exercise the sandbox, policy or tests. Never used for eval results |
+
 ## Phase 2: agent core
 
 | # | Decision | Chosen | Rejected, and why |
@@ -12,7 +26,7 @@ Approaches considered, rejected and implemented, with the reasoning. Newest firs
 | 23 | Classification history | New versioned row per (re)classification plus an inline chat event | Updating the label in place: loses the "revisit" story the assignment asks for |
 | 24 | Human overrides | Stored as a human classification + feedback row; the agent can only overturn with trigger `evidence` | Locking the label forever: new evidence must still be able to win |
 | 25 | Explainability | Optional `why` argument on every tool, stored as step reasoning | Asking for hidden chain-of-thought: not available or reliable across models |
-| 26 | Stop conditions | ask_user, escalate, approval, plain reply, budgets; stage changes continue in the same run (capped at 2) | Ending every run at a stage change: the user would see the agent stall right after classifying |
+| 26 | Stop conditions | ask_user, escalate, approval, plain reply, budgets; stage changes continue in the same run (Phase 3: reclassifications capped at 2) | Ending every run at a stage change: the user would see the agent stall right after classifying |
 | 27 | Failure handling | Budget, LLM outage, repeated malformed output and loop crashes all escalate with a message and notification | Silent stop or retry forever: the requester would never know |
 | 28 | Tool schemas | Pydantic models, exported with only portable JSON Schema keywords; Pydantic still validates everything | Raw Pydantic schema: `pattern` / `minLength` are not accepted by every function-calling API |
 | 29 | Knowledge lookup (interim) | Keyword scorer with authority and validity ranking; outdated items always rank last | Waiting for Phase 3: intake must be able to "fill gaps with tools before asking" now |

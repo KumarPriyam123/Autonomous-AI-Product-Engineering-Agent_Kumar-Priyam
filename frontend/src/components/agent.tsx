@@ -6,6 +6,20 @@ import {
   Ban,
   Bell,
   BookOpen,
+  BookOpenCheck,
+  Database,
+  ExternalLink,
+  FileCode2,
+  FlaskConical,
+  GitPullRequest,
+  Globe,
+  History,
+  Lightbulb,
+  Microscope,
+  Scale,
+  ScrollText,
+  Search,
+  Settings2,
   Brain,
   ChevronDown,
   CircleCheck,
@@ -40,6 +54,20 @@ const TOOL_META: Record<string, { label: string; live: string; icon: typeof Brai
   search_knowledge: { label: 'Searched the knowledge base', live: 'Searching the knowledge base', icon: BookOpen },
   escalate: { label: 'Escalated to a human', live: 'Handing over to a human owner', icon: Siren },
   notify: { label: 'Sent a notification', live: 'Notifying a stakeholder', icon: Bell },
+  query_logs: { label: 'Searched the logs', live: 'Searching production logs', icon: ScrollText },
+  query_db_readonly: { label: 'Queried the read replica', live: 'Querying the read replica', icon: Database },
+  call_api_readonly: { label: 'Called the CollectX API', live: 'Reproducing it through the API', icon: Globe },
+  search_code: { label: 'Searched the code', live: 'Searching the code', icon: Search },
+  read_file: { label: 'Read a source file', live: 'Reading the code', icon: FileCode2 },
+  get_config: { label: 'Read a config file', live: 'Checking configuration', icon: Settings2 },
+  get_config_history: { label: 'Read config history', live: 'Checking who changed the config', icon: History },
+  get_business_rule: { label: 'Looked up a business rule', live: 'Checking the governing business rule', icon: BookOpenCheck },
+  add_hypothesis: { label: 'Added a hypothesis', live: 'Forming a hypothesis', icon: Lightbulb },
+  update_hypothesis: { label: 'Updated a hypothesis', live: 'Weighing the evidence', icon: Scale },
+  conclude_investigation: { label: 'Concluded the investigation', live: 'Writing up the root cause', icon: Microscope },
+  propose_fix: { label: 'Proposed a fix', live: 'Writing a fix', icon: Wrench },
+  run_tests: { label: 'Ran the test suite', live: 'Running the test suite', icon: FlaskConical },
+  open_pr: { label: 'Opened a pull request', live: 'Opening a pull request', icon: GitPullRequest },
 }
 
 export function stepTitle(s: Step): string {
@@ -287,6 +315,100 @@ export function AgentRow({ time, children }: { time: string; children: ReactNode
         {children}
       </div>
     </motion.div>
+  )
+}
+
+/* ------------------------------------------------------------------ investigation finding */
+export function FindingCard({ m, onEvidence }: { m: Message; onEvidence: (id: number) => void }) {
+  const code = m.meta.outcome === 'fix_code'
+  const ev = m.meta.evidence ?? []
+  return (
+    <AgentRow time={m.created_at}>
+      <div className={cn('overflow-hidden rounded-2xl rounded-tl-md border bg-surface shadow-[var(--shadow-card)]', code ? 'border-bug/25' : 'border-config/25')}>
+        <div className={cn('flex items-center gap-2 border-b px-4 py-2 text-[11.5px] font-semibold uppercase tracking-[0.08em]', code ? 'border-bug/15 text-bug' : 'border-config/15 text-config')}>
+          <Microscope className="h-3.5 w-3.5" />
+          {code ? 'Root cause found · code defect' : 'Root cause found · no code change needed'}
+        </div>
+        <div className="space-y-3 px-4 py-3">
+          <div className="prose-chat">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+          </div>
+          {m.meta.root_cause && (
+            <div className="rounded-xl border border-line bg-black/20 px-3 py-2.5">
+              <div className="mb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Root cause</div>
+              <div className="text-[12.5px] leading-relaxed text-fg-muted">{m.meta.root_cause}</div>
+            </div>
+          )}
+          {ev.length > 0 && (
+            <div>
+              <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Backed by</div>
+              <div className="flex flex-col gap-1">
+                {ev.map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    onClick={() => onEvidence(e.id)}
+                    className="group flex items-start gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-white/[0.04]"
+                  >
+                    <span className="mt-px shrink-0 rounded-md border border-ok/25 bg-ok/[0.06] px-1.5 font-mono text-[11px] text-ok">E{e.id}</span>
+                    <span className="min-w-0 text-[12px] leading-snug text-fg-muted group-hover:text-fg">{e.summary}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {!!m.meta.next_steps?.length && (
+            <ul className="space-y-1 border-t border-line pt-2.5">
+              {m.meta.next_steps.map((s) => (
+                <li key={s} className="flex items-start gap-2 text-[12.5px] text-fg-muted">
+                  <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-subtle" />
+                  {s}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </AgentRow>
+  )
+}
+
+/* ------------------------------------------------------------------ pull request */
+export function PrCard({ m, onOpen }: { m: Message; onOpen: () => void }) {
+  const local = !!m.meta.local
+  return (
+    <AgentRow time={m.created_at}>
+      <div className="overflow-hidden rounded-2xl rounded-tl-md border border-ok/25 bg-[linear-gradient(180deg,rgb(52_211_153/0.07),rgb(52_211_153/0.015))]">
+        <div className="flex items-start gap-3 px-4 py-3">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-ok/30 bg-ok/10 text-ok">
+            <GitPullRequest className="h-4.5 w-4.5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ok">{local ? 'Fix saved as a patch' : 'Pull request opened'}</div>
+            <div className="mt-0.5 text-[14px] font-medium text-fg">{m.meta.title}</div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 font-mono text-[11px] text-fg-subtle">
+              <span>{m.meta.branch}</span>
+              {m.meta.files?.length ? <span>· {m.meta.files.join(', ')}</span> : null}
+            </div>
+            <p className="mt-2 text-[12.5px] leading-snug text-fg-muted">
+              {local
+                ? 'GitHub is not configured on this server, so the tested change was saved as a patch file. An engineer reviews and applies it.'
+                : 'Tests passed in a clean copy of the sandbox. An engineer reviews and merges; the agent never merges.'}
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              {m.meta.pr_url && (
+                <a href={m.meta.pr_url} target="_blank" rel="noreferrer" className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-ok/30 bg-ok/10 px-2.5 text-[12px] font-medium text-ok hover:bg-ok/15">
+                  View on GitHub <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+              <button type="button" onClick={onOpen} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[12px] font-medium text-fg-muted hover:bg-white/[0.04] hover:text-fg">
+                <FileCode2 className="h-3.5 w-3.5" /> Diff and test output
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </AgentRow>
   )
 }
 

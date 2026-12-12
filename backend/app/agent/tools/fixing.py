@@ -111,9 +111,10 @@ def _fix_report(ctx: ToolContext, rows: list[FixAttempt]) -> str:
     lines.append("**Attempts:**")
     for f in rows:
         summ = f.edits[0].get("summary", "") if f.edits else ""
-        digest = sandbox.failure_digest(f.test_output, 300).replace("\n", " ")
-        lines.append(f"{f.attempt_no}. {summ} -> tests {'passed' if f.test_passed else 'failed'}"
-                     + (f": `{digest[:240]}`" if not f.test_passed and digest else ""))
+        failed = sandbox.failed_tests(f.test_output)
+        shown = ", ".join(f"`{t}`" for t in failed[:2]) + (f" and {len(failed) - 2} more" if len(failed) > 2 else "")
+        lines.append(f"{f.attempt_no}. {summ.rstrip('.')}. Tests {'passed' if f.test_passed else 'failed'}"
+                     + (f": {shown}" if not f.test_passed and failed else "") + ".")
     lines += ["", "Every diff and the full test output are in the Investigation tab. Nothing was changed in "
                   "production and no pull request was opened."]
     return "\n".join(lines)

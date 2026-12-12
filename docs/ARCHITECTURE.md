@@ -39,7 +39,7 @@ next action and a deterministic **policy engine** decides whether it is allowed,
    they replace. Nothing is silently overwritten; history is auditable and revisable.
 4. **No production writes exist.** There is no tool that changes production. Fixes land only as pull requests.
 
-## Components (status after Phase 2)
+## Components (status after Phase 3)
 
 | Component | File(s) | Status |
 | --- | --- | --- |
@@ -58,7 +58,12 @@ next action and a deterministic **policy engine** decides whether it is allowed,
 | Context builder | `backend/app/agent/context.py` | done |
 | Stage prompts | `backend/app/agent/prompts.py` | done |
 | Shared case actions | `backend/app/agent/actions.py` | done (used by tools and the override API) |
-| Knowledge base | `backend/app/knowledge/seed/`, `knowledge/search.py` | seeded; keyword search now, hybrid in Phase 3 |
+| Knowledge base | `backend/app/knowledge/seed/`, `knowledge/search.py` | done: BM25 + authority + validity, optional Gemini embeddings |
+| Sandbox access layer | `backend/app/sandbox/` | done: path guard (answer key hidden), read-only SQL with authorizer masking, log queries, temp-copy test runner |
+| Investigation tools | `agent/tools/investigation.py` | done: query_logs, query_db_readonly, call_api_readonly, search_code, read_file, get_config, get_config_history, get_business_rule, add/update_hypothesis, conclude_investigation |
+| Fix tools | `agent/tools/fixing.py`, `integrations/github.py` | done: propose_fix, run_tests, open_pr (GitHub REST or local patch), automatic escalation after the last failed attempt |
+| Investigation API + UI | `GET /api/cases/{id}/investigation`, `frontend/src/components/investigation.tsx` | done: hypothesis board, evidence cards, fix attempts with diff and test output, finding and PR cards in chat |
+| Scripted demo | `backend/app/demo/` | done: offline replay of Scenarios 1, 3, 5 |
 | Sandbox app | `sandbox/collectx/` | done |
 | Web app | `frontend/` | shell + core screens; more per phase |
 

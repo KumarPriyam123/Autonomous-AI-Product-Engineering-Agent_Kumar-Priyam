@@ -384,3 +384,13 @@ def failure_digest(output: str, limit: int = 1500) -> str:
             if ln.startswith(("FAILED", "ERROR", "E ", ">")) or "assert" in ln or "Error" in ln]
     text = "\n".join(keep) or output
     return text[-limit:]
+
+
+def failed_tests(output: str) -> list[str]:
+    """Names of failing tests from pytest's short summary, e.g. test_emi.py::test_x[1000-3]."""
+    out = []
+    for ln in output.splitlines():
+        if ln.startswith(("FAILED ", "ERROR ")):
+            name = ln.split(" ", 1)[1].split(" - ", 1)[0].strip()
+            out.append(name.removeprefix("tests/"))
+    return out
