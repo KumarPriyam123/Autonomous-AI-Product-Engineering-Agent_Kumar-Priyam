@@ -1,0 +1,5 @@
+{"ts": "2021-03-02T10:00:00+05:30", "file": "calling_hours.yaml", "changed_by": "ops-admin", "change": {"start": "09:00", "end": "21:00"}, "reason": "initial setup"}
+{"ts": "2022-08-12T18:30:00+05:30", "file": "calling_hours.yaml", "changed_by": "arjun.mehta (Compliance)", "change": {"start": "08:00", "end": "19:00"}, "reason": "RBI circular on recovery agents, 12 Aug 2022: no calls before 8 AM or after 7 PM", "approval": "COMP-2022-031"}
+{"ts": "2026-07-14T15:10:00+05:30", "file": "dashboard.yaml", "changed_by": "vikram.rao", "change": {"cache_ttl_seconds": 300}, "reason": "CR-0912 stale dashboard"}
+{"ts": "2026-10-03T11:00:00+05:30", "file": "whatsapp.yaml", "changed_by": "ops-admin", "change": {"template": "payment_reminder_v3"}, "reason": "CR-0977 template v2 paused by provider"}
+{"ts": "2026-11-28T19:45:00+05:30", "file": "whatsapp.yaml", "changed_by": "intern.deploy", "change": {"template": "payment_reminder_v2"}, "reason": "copy-paste from staging config during release 4.12"}

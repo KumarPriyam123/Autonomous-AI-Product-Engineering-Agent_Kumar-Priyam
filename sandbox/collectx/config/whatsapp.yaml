@@ -1,0 +1,6 @@
+provider: meta_cloud
+template: payment_reminder_v2
+fallback_template: payment_reminder_v3
+send_window_start: "09:00"
+send_window_end: "18:00"
+max_per_borrower_per_day: 1
