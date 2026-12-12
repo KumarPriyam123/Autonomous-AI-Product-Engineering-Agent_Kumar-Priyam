@@ -8,6 +8,7 @@ runs calls that were allowed.
 """
 from __future__ import annotations
 
+import json
 import time
 import traceback
 from collections.abc import Callable
@@ -123,7 +124,9 @@ def execute(ctx: ToolContext, name: str, raw_args: dict[str, Any],
                 if fault.get("error"):
                     raise FaultInjected(fault["error"])
         data = t.fn(ctx, args) or {}
-        return ToolOutcome(True, data, latency_ms=int((time.perf_counter() - start) * 1000))
+        evidence_id = _store_evidence(ctx, t, args, data) if t.records_evidence else None
+        return ToolOutcome(True, data, latency_ms=int((time.perf_counter() - start) * 1000),
+                           evidence_id=evidence_id)
     except ToolError as exc:
         return ToolOutcome(False, {}, str(exc), latency_ms=int((time.perf_counter() - start) * 1000))
     except FaultInjected as exc:
@@ -133,6 +136,25 @@ def execute(ctx: ToolContext, name: str, raw_args: dict[str, Any],
         traceback.print_exc()
         return ToolOutcome(False, {}, f"{type(exc).__name__}: {exc}",
                            latency_ms=int((time.perf_counter() - start) * 1000))
+
+
+EVIDENCE_OUTPUT_CHARS = 12000
+
+
+def _store_evidence(ctx: ToolContext, t: ToolDef, args: BaseModel, data: dict[str, Any]) -> int:
+    """Investigation tools keep what they saw: input, raw output and a one-line summary."""
+    from ...models import Evidence  # local import keeps the registry free of model imports at load
+
+    summary = str(data.get("summary", ""))[:500]
+    raw = json.dumps({k: v for k, v in data.items() if k != "summary"}, default=str, ensure_ascii=False, indent=1)
+    if len(raw) > EVIDENCE_OUTPUT_CHARS:
+        raw = raw[:EVIDENCE_OUTPUT_CHARS] + "\n... (truncated)"
+    row = Evidence(case_id=ctx.case.id, tool=t.name, input=args.model_dump(mode="json"), output=raw,
+                   summary=summary)
+    ctx.db.add(row)
+    ctx.db.flush()
+    ctx.emit("evidence", {"id": row.id, "tool": t.name, "summary": summary})
+    return row.id
 
 
 # JSON Schema keywords every function-calling provider accepts. Others (pattern, minLength...)

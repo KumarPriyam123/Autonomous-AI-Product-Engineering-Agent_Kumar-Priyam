@@ -35,11 +35,14 @@ class Settings(BaseSettings):
     llm_model_agent: str = "gemini-4-hydrogen"
     llm_model_strong: str = "gemini-4-neon"
     llm_model_cheap: str = "gemini-3.5-flash-lite"
+    llm_model_embed: str = "gemini-embedding-2"
+    # Blend Gemini embeddings into knowledge search (BM25 alone when off or unavailable)
+    knowledge_embeddings: bool = False
     llm_timeout_s: float = 90.0
     llm_max_retries: int = 3
 
     # Budgets
-    max_steps_per_run: int = 12
+    max_steps_per_run: int = 24
     max_cost_usd_per_case: float = 1.50
 
     # Context builder (agent/context.py)
@@ -51,6 +54,10 @@ class Settings(BaseSettings):
     github_token: str = ""
     github_repo: str = "KumarPriyam123/Autonomous-AI-Product-Engineering-Agent_Kumar-Priyam"
     github_base_branch: str = "main"
+    github_api_url: str = "https://api.github.com"
+    # Where open_pr writes a patch file when no GitHub token is configured
+    patches_dir: Path = REPO_ROOT / "data" / "runtime" / "patches"
+    sandbox_test_timeout_s: int = 120
 
     # Frontend build served by the API in production
     frontend_dist: Path = REPO_ROOT / "frontend" / "dist"

@@ -37,7 +37,7 @@ log = logging.getLogger("credresolve.agent")
 
 END_TURN_TOOLS = ("ask_user", "escalate")  # executed after any other calls in the same reply
 MAX_REPAIRS = 2
-MAX_STAGE_CHANGES_PER_RUN = 2
+MAX_RECLASSIFICATIONS_PER_RUN = 2  # flip-flop guard; normal stage progress is not limited
 WHY_PROPERTY = {"type": "string", "description": "One short sentence: why this call is the right next step."}
 
 
@@ -47,7 +47,7 @@ class RunState:
     counters: RunCounters = field(default_factory=RunCounters)
     step_no: int = 0
     repairs: int = 0
-    stage_changes: int = 0
+    reclassifications: int = 0
     malformed_injected: bool = False
     stop_reason: str = ""
 
@@ -181,13 +181,12 @@ class Loop:
             self.ctx.end_turn = "approval"
             return ToolResult(name, {"status": "pending approval", "reason": decision.reason}, call.id)
 
-        stage_before = self.case.stage
         outcome = registry.execute(self.ctx, name, args, fault_check=lambda n: faults.tool_fault(self.db, n))
         st.counters.calls_per_tool[name] = st.counters.calls_per_tool.get(name, 0) + 1
         if name == "ask_user" and outcome.ok:
             st.counters.questions_this_turn += 1
-        if self.case.stage != stage_before:
-            st.stage_changes += 1
+        if name == "set_classification" and outcome.ok and outcome.data.get("previous_label"):
+            st.reclassifications += 1
         self.step(st, kind="tool", tool_name=name, tool_args=args,
                   result_status="ok" if outcome.ok else "error", reasoning=why,
                   result_preview=context.preview(outcome.for_model()), latency_ms=outcome.latency_ms)
@@ -198,7 +197,7 @@ class Loop:
 
     # ---------------------------------------------------------------- the loop
     def run(self, st: RunState) -> None:
-        max_steps = int(self.policy.budgets.get("max_steps_per_run", 12))
+        max_steps = int(self.policy.budgets.get("max_steps_per_run", 24))
         max_cost = float(self.policy.budgets.get("max_cost_usd_per_case", 1.5))
         try:
             router = get_router()
@@ -279,8 +278,8 @@ class Loop:
             if self.ctx.end_turn:
                 st.stop_reason = self.ctx.end_turn
                 return
-            if st.stage_changes > MAX_STAGE_CHANGES_PER_RUN:
-                st.stop_reason = "stage_changes"
+            if st.reclassifications > MAX_RECLASSIFICATIONS_PER_RUN:
+                st.stop_reason = "reclassifications"
                 actions.post_message(self.db, self.case,
                                      "I've changed my view of this case several times in one go, so I'm pausing "
                                      "here. Tell me if anything above looks wrong.",

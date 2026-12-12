@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..knowledge import search as ksearch
 from ..llm.base import Turn
-from ..models import Case, CaseFact, Message, User
+from ..models import Case, CaseFact, Evidence, FixAttempt, Hypothesis, Message, User
 from . import prompts
 from .actions import current_classification
 
@@ -89,6 +89,8 @@ def state_block(db: Session, case: Case, *, max_facts: int = 40) -> str:
     else:
         parts.append("(none recorded yet)")
 
+    parts += investigation_block(db, case)
+
     parts += ["", "Requester profile (already known: never ask for these):", _requester_block(case.requester)]
 
     query = " ".join(filter(None, [case.title, case.summary, first_user.content if first_user else ""]))
@@ -102,6 +104,32 @@ def state_block(db: Session, case: Case, *, max_facts: int = 40) -> str:
         parts.append("(no obvious matches)")
     parts.append("=== END CASE STATE ===")
     return "\n".join(parts)
+
+
+def investigation_block(db: Session, case: Case, *, max_evidence: int = 25) -> list[str]:
+    """Hypotheses, evidence and fix attempts, so a later run continues where the last one stopped."""
+    hyps = list(db.execute(select(Hypothesis).where(Hypothesis.case_id == case.id).order_by(Hypothesis.rank,
+                                                                                            Hypothesis.id)).scalars())
+    ev = list(db.execute(select(Evidence).where(Evidence.case_id == case.id).order_by(Evidence.id)).scalars())
+    fixes = list(db.execute(select(FixAttempt).where(FixAttempt.case_id == case.id)
+                            .order_by(FixAttempt.attempt_no)).scalars())
+    if not (hyps or ev or fixes):
+        return []
+    out = ["", "Hypotheses (id, status, evidence for / against):"]
+    out += [f"- H{h.id} [{h.status}] {_clip(h.statement, 200)} (for {h.evidence_for or '-'}, against "
+            f"{h.evidence_against or '-'})" for h in hyps] or ["(none yet)"]
+    out += ["", f"Evidence collected ({len(ev)}; newest last; cite by id):"]
+    if len(ev) > max_evidence:
+        out.append(f"({len(ev) - max_evidence} older items omitted)")
+    out += [f"- E{e.id} {e.tool}: {_clip(e.summary, 220)}" for e in ev[-max_evidence:]] or ["(none yet)"]
+    if fixes:
+        out += ["", "Fix attempts:"]
+        for f in fixes:
+            summ = f.edits[0].get("summary", "") if f.edits else ""
+            res = "untested" if f.test_passed is None else ("tests passed" if f.test_passed else "tests failed")
+            out.append(f"- attempt {f.attempt_no} (id {f.id}) [{f.status}, {res}] {_clip(summ, 160)}"
+                       + (f" PR: {f.pr_url}" if f.pr_url else ""))
+    return out
 
 
 def build_system(db: Session, case: Case) -> tuple[str, int]:
