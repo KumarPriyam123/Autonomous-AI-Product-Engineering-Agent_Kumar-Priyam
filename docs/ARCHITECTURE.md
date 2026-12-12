@@ -39,7 +39,7 @@ next action and a deterministic **policy engine** decides whether it is allowed,
    they replace. Nothing is silently overwritten; history is auditable and revisable.
 4. **No production writes exist.** There is no tool that changes production. Fixes land only as pull requests.
 
-## Components (status after Phase 6)
+## Components (status after Phase 7: all built)
 
 | Component | File(s) | Status |
 | --- | --- | --- |
@@ -75,8 +75,11 @@ next action and a deterministic **policy engine** decides whether it is allowed,
 | Ownership UI | `components/ownership.tsx`, `pages/Tickets.tsx`, `pages/Insights.tsx` | done: tickets board and drawer, validation card, follow-up and lifecycle events in chat, thumbs + corrections, follow-ups and memory in the case inspector, notification bell, insights, scheduler card in the Control room |
 | Scripted demo | `backend/app/demo/` | done: offline replay of all five scenarios (`scripted.py`, `product_flows.py`), Phase 5 story (`ownership_flow.py`); CR-1004 seed (`product_seed.py`); per-thread router (`llm.router.use_router`) and pacing so replays can run inside the API |
 | Demo API | `api/demo.py` | done: `GET /api/demo/scenarios` (catalogue, latest case per scenario), `POST /api/demo/scenarios/{id}/start` (`live` with Gemini or paced `replay`) |
+| Eval harness | `backend/evals/` (scenario, runner, simulator, metrics, store, report) | done: 25 scenarios, live mode (simulated requester + judge) and scripted mode, CLI, committed report |
+| Eval API + UI | `api/evals.py`, `frontend/src/pages/Evals.tsx` | done: runs list, run detail, start a run (child process), per-scenario drawer with checks, judge scores and transcript |
+| Azure deployment | `deploy/azure/main.bicep`, `deploy.sh`, `.github/workflows/deploy.yml` | done: Container Apps + PostgreSQL + Key Vault + ACR; OIDC deploy job; not yet run against a subscription |
 | Sandbox app | `sandbox/collectx/` | done |
-| Web app | `frontend/` | done: role home dashboards, demo scenarios page, case workspace (type-aware stage rail, focus mode, side-by-side evidence, inline PR diff preview), command palette, mobile layout, error and empty states; evals screen arrives in Phase 7 |
+| Web app | `frontend/` | done: role home dashboards, demo scenarios page, case workspace (type-aware stage rail, focus mode, side-by-side evidence, inline PR diff preview), command palette, mobile layout, error and empty states, evaluations screen |
 
 ## The agent loop (Phase 2)
 
@@ -151,6 +154,26 @@ feedback: thumbs-down + correction, classification override -> lesson (knowledge
           -> "Lessons from past human feedback" in the context of similar cases
 remember_about_requester -> users.profile {value, case, message} -> shown in every later case, never re-asked
 ```
+
+## Evaluation (Phase 7)
+
+```
+ python -m evals run ──► for each scenario (own throwaway DB):
+        seed ─► open case as requester ─► agent run ─┬─► approval / conflict? ─► scripted human decision ─┐
+                                                     ├─► question? ─► simulated requester (cheap model) ──┤
+                                                     └─► natural stop ◄───────────────────────────────────┘
+        metrics from rows (classification history, facts, hypotheses, evidence, fix attempts, conflicts, PRDs,
+        tickets, step trace) + judge (strong model, rubric) ─► eval_runs / eval_results ─► /evals, EVAL_RESULTS.md
+```
+
+Details and metric definitions: [EVALS.md](EVALS.md).
+
+## Deployment (Phase 7)
+
+One container (API + agent runs + follow-up scheduler + built web app) on Azure Container Apps with a single replica,
+PostgreSQL Flexible Server, secrets from Key Vault through a managed identity, image built in ACR. Bicep in
+`deploy/azure/`, walkthrough in [DEPLOY_AZURE.md](DEPLOY_AZURE.md). Single replica because SSE fan-out, the run
+queue and the scheduler are in-process; scaling out needs a shared broker and a scheduler lock (LIMITATIONS).
 
 ## Data model
 
