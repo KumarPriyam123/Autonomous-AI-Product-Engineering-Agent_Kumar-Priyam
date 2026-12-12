@@ -34,6 +34,7 @@ stages:
     - update_summary
     - escalate
     - notify
+    - remember_about_requester
   intake:
     - find_similar_cases
     - get_business_rule
@@ -94,6 +95,21 @@ stages:
   resolved:
     - reopen_case
     - close_case
+  # A closed case still answers its requester; "it's back" reopens it with the reason.
+  closed:
+    - reopen_case
+
+# Follow-ups (agent/followups.py). The scheduler reconciles them from case state, reminds the right
+# person in-app, and backs off: attempt n fires first_after_minutes * backoff^(n-1) after the previous one.
+# After max_attempts the follow-up lapses: it is handed to lapse_to_role, or for validation the case is
+# closed as "no response" (reopenable). The Control room can run all pending follow-ups immediately.
+followups:
+  tick_seconds: 30
+  chase_approval: {first_after_minutes: 240, backoff: 2.0, max_attempts: 3, lapse_to_role: pm}
+  ask_info:       {first_after_minutes: 1440, backoff: 2.0, max_attempts: 2}
+  check_ticket:   {first_after_minutes: 1440, backoff: 1.5, max_attempts: 5, lapse_to_role: pm}
+  validate_fix:   {first_after_minutes: 1440, backoff: 2.0, max_attempts: 2}
+  custom:         {first_after_minutes: 60, backoff: 2.0, max_attempts: 1}
 
 # Per-tool rules.
 #   approval: none | required   -> "required" pauses the case and creates an approval

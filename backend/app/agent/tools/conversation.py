@@ -53,6 +53,10 @@ def _redundancy(ctx: ToolContext, q: Question) -> str | None:
         return (f"'{q.fact_key}' is already known: \"{fact.value}\" (confidence {fact.confidence:.2f}, "
                 f"source {fact.source_type}). Use it instead of asking.")
     profile = ctx.case.requester
+    remembered = (profile.profile or {}).get(q.fact_key)
+    if remembered:
+        val = remembered.get("value") if isinstance(remembered, dict) else remembered
+        return f"The requester profile already remembers {q.fact_key} = {val!r}. Use it instead of asking."
     if q.fact_key in {"team", "requester_team", "department", "role", "requester_role"}:
         return f"The requester profile already says team = {profile.team!r}, role = {profile.role!r}."
 
