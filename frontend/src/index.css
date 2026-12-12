@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   CredResolve design tokens
+   Dark, calm, high-contrast surfaces; one violet→teal brand gradient;
+   semantic colours for case types and states.
+------------------------------------------------------------------- */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg: #08080b;
+  --color-surface: #0f0f14;
+  --color-surface-2: #15151c;
+  --color-surface-3: #1c1c25;
+  --color-line: rgb(255 255 255 / 0.07);
+  --color-line-strong: rgb(255 255 255 / 0.12);
+  --color-fg: #ededf2;
+  --color-fg-muted: #a1a1b3;
+  --color-fg-subtle: #6b6b80;
+
+  --color-brand: #8b7bff;
+  --color-brand-2: #2dd4bf;
+  --color-brand-ink: #c4bbff;
+
+  --color-bug: #fb7185;
+  --color-feature: #a78bfa;
+  --color-enhancement: #60a5fa;
+  --color-config: #fbbf24;
+  --color-duplicate: #94a3b8;
+  --color-ok: #34d399;
+  --color-warn: #fbbf24;
+  --color-danger: #f87171;
+
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+
+  --shadow-glow: 0 0 0 1px rgb(139 123 255 / 0.25), 0 8px 40px -12px rgb(139 123 255 / 0.45);
+  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -16px rgb(0 0 0 / 0.6);
+
+  --animate-shimmer: shimmer 2.2s linear infinite;
+  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  @keyframes pulse-soft {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-bg text-fg font-sans antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: rgb(139 123 255 / 0.35); }
+  * { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.12) transparent; }
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.1); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
+}
+
+@layer components {
+  .text-gradient {
+    background: linear-gradient(100deg, var(--color-brand-ink) 0%, var(--color-brand) 40%, var(--color-brand-2) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+  .glass {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.015));
+    backdrop-filter: blur(14px);
+  }
+  .shimmer {
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+  }
+  /* Markdown inside chat bubbles */
+  .prose-chat { @apply text-[14.5px] leading-relaxed text-fg; }
+  .prose-chat p { @apply my-2 first:mt-0 last:mb-0; }
+  .prose-chat strong { @apply font-semibold text-white; }
+  .prose-chat ul { @apply my-2 list-disc pl-5 space-y-1; }
+  .prose-chat ol { @apply my-2 list-decimal pl-5 space-y-1; }
+  .prose-chat code { @apply font-mono text-[12.5px] rounded-md bg-white/[0.06] px-1.5 py-0.5 text-brand-ink; }
+  .prose-chat pre { @apply my-3 overflow-x-auto rounded-xl border border-line bg-black/40 p-3; }
+  .prose-chat pre code { @apply bg-transparent p-0 text-fg-muted; }
+  .prose-chat a { @apply text-brand-ink underline decoration-brand/40 underline-offset-2 hover:decoration-brand; }
+  .prose-chat table { @apply my-3 w-full text-left text-[13px]; }
+  .prose-chat th { @apply border-b border-line-strong py-1.5 pr-3 font-medium text-fg-muted; }
+  .prose-chat td { @apply border-b border-line py-1.5 pr-3; }
+}
