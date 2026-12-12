@@ -39,7 +39,7 @@ next action and a deterministic **policy engine** decides whether it is allowed,
    they replace. Nothing is silently overwritten; history is auditable and revisable.
 4. **No production writes exist.** There is no tool that changes production. Fixes land only as pull requests.
 
-## Components (status after Phase 4)
+## Components (status after Phase 5)
 
 | Component | File(s) | Status |
 | --- | --- | --- |
@@ -67,7 +67,13 @@ next action and a deterministic **policy engine** decides whether it is allowed,
 | Product tools | `agent/tools/product.py` | done: propose_decision, raise_conflict, update_prd, request_approval, create_ticket |
 | Product API | `api/product.py` | done: `GET /api/cases/{id}/product`, `GET /api/cases/{id}/prd/diff`, `GET /api/conflicts`, `POST /api/conflicts/{id}/resolve`, `GET /api/approvals`, `POST /api/approvals/{id}/decide`, `GET /api/inbox/summary` |
 | Product UI | `frontend/src/components/product.tsx`, `pages/Approvals.tsx` | done: PRD document with versions and diff, decision log, conflict resolution, tickets, approvals inbox, chat cards |
-| Scripted demo | `backend/app/demo/` | done: offline replay of all five scenarios (`scripted.py`, `product_flows.py`); CR-1004 seed (`product_seed.py`) |
+| Lifecycle | `agent/lifecycle.py` | done: validation (solved closes, not solved reopens with the reason), ticket status with dependency and blocker rules, PR merged / closed handling |
+| Follow-up scheduler | `agent/followups.py`, `main.py` (`_followup_scheduler`) | done: reconcile from state, settle, remind with exponential backoff, retry failed deliveries, lapse to a human role |
+| Learning | `agent/learning.py` | done: feedback -> lessons (in retrieval and context), confirmed resolutions -> precedent, requester memory with provenance and forget |
+| Ownership tools | `agent/tools/ownership.py` | done: schedule_followup, update_ticket, close_case, reopen_case, remember_about_requester |
+| Ownership API | `api/ownership.py`, `api/insights.py` | done: validate, reopen, tickets, follow-ups (+ run now), GitHub webhook, fix "mark merged", feedback, my memory, notification summary / read-all, insights |
+| Ownership UI | `components/ownership.tsx`, `pages/Tickets.tsx`, `pages/Insights.tsx` | done: tickets board and drawer, validation card, follow-up and lifecycle events in chat, thumbs + corrections, follow-ups and memory in the case inspector, notification bell, insights, scheduler card in the Control room |
+| Scripted demo | `backend/app/demo/` | done: offline replay of all five scenarios (`scripted.py`, `product_flows.py`), Phase 5 story (`ownership_flow.py`); CR-1004 seed (`product_seed.py`) |
 | Sandbox app | `sandbox/collectx/` | done |
 | Web app | `frontend/` | shell + core screens; more per phase |
 
@@ -123,6 +129,27 @@ feature / enhancement -> stage product
 
 The same rules apply in `tracking` and `awaiting_approval`: input that arrives while work is in flight still goes
 through decisions and conflicts, and changed requirements need a new approved version before new tickets.
+
+## Ownership and learning (Phase 5)
+
+```
+every 30 s (or "Run now")   followups.tick
+  reconcile   pending approval      -> chase_approval  (to the approver role)
+              unanswered question   -> ask_info        (to the requester)
+              case in validating    -> validate_fix    (to the requester)
+              tracking + open ticket-> check_ticket    (blocked -> PM, no movement -> engineering)
+  settle      condition met (decided, replied, moved on, all done) -> done
+  act         due -> notification + note in the case, attempts += 1, next due = first x backoff^attempts
+              delivery error -> counted, retried on the same curve
+  lapse       attempts exhausted -> handed to lapse_to_role (validation: closed as "no response")
+
+fix PR merged (webhook / Mark merged) or every ticket done -> validating -> "Is it solved for you?"
+  requester: Solved      -> closed, resolution saved as resolved_case precedent
+             Not solved  -> reopened (investigating / product), not_solved_reason fact, agent woken
+feedback: thumbs-down + correction, classification override -> lesson (knowledge, authority 60)
+          -> "Lessons from past human feedback" in the context of similar cases
+remember_about_requester -> users.profile {value, case, message} -> shown in every later case, never re-asked
+```
 
 ## Data model
 

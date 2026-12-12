@@ -53,6 +53,7 @@ make test        # platform tests (fake LLM, no key needed) + CollectX sandbox t
 # No Gemini key yet? Replay the five scenarios with scripted model decisions (real tools, rules and tests):
 cd backend && LLM_PROVIDER=fake python -m app.demo.replay   # or pick: dashboard productivity calling_hours conflict emi
                                                             # add 'emi --forced-failure' for the escalation path
+cd backend && LLM_PROVIDER=fake python -m app.demo.replay ownership   # all five, then merge / validate / tickets / feedback / memory / follow-ups
 ```
 
 ## Configuration
@@ -67,6 +68,8 @@ All settings are environment variables; see [.env.example](.env.example). The im
 | `LLM_MODEL_CHEAP` | `gemini-3.5-flash-lite` | Summaries, fact extraction, duplicate checks |
 | `DATABASE_URL` | SQLite file | Any SQLAlchemy URL; PostgreSQL for deployment |
 | `GITHUB_TOKEN` | (empty) | Lets the agent open real PRs against `sandbox/collectx` |
+| `GITHUB_WEBHOOK_SECRET` | (empty) | HMAC secret for `POST /api/webhooks/github` (pull_request events); required outside `APP_ENV=dev` |
+| `FOLLOWUP_SCHEDULER` | `true` | Background follow-up loop; timings live in `backend/app/agent/policy.yaml` (`followups:`) |
 
 ## Documentation
 
