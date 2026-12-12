@@ -20,7 +20,7 @@ from ..config import get_settings
 from ..knowledge import search as ksearch
 from ..llm.base import Turn
 from ..models import Case, CaseFact, Evidence, FixAttempt, Hypothesis, Message, User
-from . import product, prompts
+from . import learning, product, prompts
 from .actions import current_classification
 
 
@@ -53,8 +53,7 @@ def _requester_block(user: User) -> str:
     lines = [f"- name: {user.name}", f"- role: {user.role}", f"- team: {user.team or 'unknown'}"]
     if user.title:
         lines.append(f"- title: {user.title}")
-    for k, v in (user.profile or {}).items():
-        lines.append(f"- {k}: {_clip(str(v), 200)}")
+    lines += learning.profile_lines(user)
     return "\n".join(lines)
 
 
@@ -103,6 +102,13 @@ def state_block(db: Session, case: Case, *, max_facts: int = 40) -> str:
             parts.append(f"- #{h.item.id} [{h.item.kind}, authority {h.item.authority}]{flag} {h.item.title}")
     else:
         parts.append("(no obvious matches)")
+    lessons = learning.lessons_for(db, query, limit=3)
+    if lessons:
+        parts += ["", "Lessons from past human feedback (apply when relevant; current rules win):"]
+        parts += [f"- L{h.item.id}: {learning.lesson_gist(h.item)}" for h in lessons]
+    if case.reopen_count:
+        parts += ["", f"REOPENED {case.reopen_count}x: the requester said it was not solved. Address the "
+                      "not_solved_reason fact first."]
     parts.append("=== END CASE STATE ===")
     return "\n".join(parts)
 

@@ -100,6 +100,9 @@ class Case(Base):
     tokens_out: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     agent_busy: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Lifecycle: set when the requester confirms the fix (or the case closes); cleared on reopen
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reopen_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -335,6 +338,7 @@ class Ticket(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     acceptance_criteria: Mapped[list[str]] = mapped_column(JSON, default=list)
     status: Mapped[str] = mapped_column(String(16), default="todo")  # todo | in_progress | blocked | in_review | done
+    blocked_reason: Mapped[str] = mapped_column(Text, default="")
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     depends_on: Mapped[list[int]] = mapped_column(JSON, default=list)  # ticket ids
     prd_id: Mapped[int | None] = mapped_column(ForeignKey("prds.id"), nullable=True)  # the approved PRD it implements
@@ -344,16 +348,25 @@ class Ticket(Base):
 
 
 class Followup(Base):
+    """Something the agent owes a chase on. The scheduler (agent/followups.py) works these off."""
+
     __tablename__ = "followups"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(32))  # ask_info | chase_approval | check_ticket | validate_fix
+    kind: Mapped[str] = mapped_column(String(32))  # ask_info | chase_approval | check_ticket | validate_fix | custom
     target_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    target_role: Mapped[str] = mapped_column(String(32), default="")
+    ref: Mapped[str] = mapped_column(String(64), default="")  # e.g. "approval:12", "message:40"
     message: Mapped[str] = mapped_column(Text, default="")
-    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | done | cancelled
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # pending | done (condition met) | cancelled | lapsed (max attempts, handed to a human)
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3)
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    result: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String(16), default="system")  # system | agent
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

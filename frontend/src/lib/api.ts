@@ -117,6 +117,18 @@ export interface CaseDetail extends CaseSummary {
   messages: Message[]
   classifications: Classification[]
   facts: Fact[]
+  closed_at: string | null
+  reopen_count: number
+  requester_memory: MemoryEntry[]
+}
+
+export interface MemoryEntry {
+  key: string
+  value: string
+  case?: string
+  message_id?: number | null
+  updated_at?: string
+  by?: string
 }
 
 export interface Step {
@@ -317,16 +329,107 @@ export interface Approval {
   prd: Prd | null
 }
 
+export type TicketStatus = 'todo' | 'in_progress' | 'blocked' | 'in_review' | 'done'
+
 export interface Ticket {
   id: number
   key: string
   title: string
   description: string
   acceptance_criteria: string[]
-  status: string
+  status: TicketStatus | string
   depends_on: string[]
+  waiting_on: { key: string; status: string }[]
+  blocked_reason: string
+  external_ref: string
+  assignee: UserRef | null
   prd_version: number | null
+  case_id: number
+  case_key: string
+  case_title: string
+  case_stage: string
   created_at: string
+  updated_at: string | null
+}
+
+export interface Followup {
+  id: number
+  case_id: number
+  kind: 'chase_approval' | 'ask_info' | 'check_ticket' | 'validate_fix' | 'custom' | string
+  target_role: string
+  target_user_id: number | null
+  target_name: string
+  ref: string
+  message: string
+  due_at: string
+  status: 'pending' | 'done' | 'cancelled' | 'lapsed' | string
+  attempts: number
+  max_attempts: number
+  last_attempt_at: string | null
+  result: string
+  created_by: string
+  created_at: string
+  case_key: string
+  case_title: string
+}
+
+export interface Feedback {
+  id: number
+  target_type: string
+  target_id: number
+  verdict: 'up' | 'down' | 'correction'
+  correction: string
+  created_at: string
+}
+
+export interface Notification {
+  id: number
+  case_id: number | null
+  kind: string
+  title: string
+  body: string
+  read: boolean
+  created_at: string
+}
+
+export interface Rate {
+  value: number | null
+  num: number
+  den: number
+}
+
+export interface InsightCase {
+  id: number
+  key: string
+  title: string
+  type: string
+  stage: string
+  cost_usd: number
+  tokens: number
+  llm_calls: number
+  tool_calls: number
+  denied: number
+  errors: number
+  avg_llm_ms: number | null
+  hours_open: number
+  reopened: number
+  overridden: boolean
+  first_response_s: number | null
+}
+
+export interface Insights {
+  generated_at: string
+  totals: { cases: number; open: number; closed: number; escalated: number; validating: number; cost_usd: number; tokens: number; llm_calls: number; tool_calls: number }
+  rates: { resolution: Rate; confirmed_by_requester: Rate; override: Rate; self_reclassification: Rate; reopen: Rate }
+  time: { median_hours_to_resolve: number | null; p90_hours_to_resolve: number | null; median_first_response_s: number | null }
+  cost: { avg_per_case_usd: number | null; max_per_case_usd: number | null }
+  latency: { llm_p50_ms: number | null; llm_p95_ms: number | null; tool_p50_ms: number | null; tool_p95_ms: number | null }
+  learning: { thumbs_up: number; thumbs_down: number; corrections: number; lessons: number; resolved_cases: number; remembered_facts: number }
+  followups: { sent: number; pending: number; settled: number; lapsed: number }
+  by_type: Record<string, number>
+  by_stage: Record<string, number>
+  series: { date: string; opened: number; closed: number }[]
+  cases: InsightCase[]
 }
 
 export interface Product {
@@ -421,6 +524,35 @@ export const api = {
   setFault: (name: string, enabled: boolean) =>
     request<{ ok: boolean }>('/api/faults', { method: 'POST', body: JSON.stringify({ name, enabled }) }),
   verifyAudit: () => request<{ ok: boolean; checked: number; broken_at?: number }>('/api/audit/verify'),
+
+  // ownership: tickets, validation, follow-ups, PR marks
+  tickets: (caseId?: number) => request<Ticket[]>(`/api/tickets${caseId ? `?case_id=${caseId}` : ''}`),
+  updateTicket: (id: number, body: { status?: string; blocked_reason?: string; assignee_id?: number; external_ref?: string }) =>
+    request<Ticket>(`/api/tickets/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  validate: (id: number, solved: boolean, comment = '') =>
+    request<{ stage: string }>(`/api/cases/${id}/validate`, { method: 'POST', body: JSON.stringify({ solved, comment }) }),
+  reopen: (id: number, reason: string) =>
+    request<{ stage: string }>(`/api/cases/${id}/reopen`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  caseFollowups: (id: number) => request<Followup[]>(`/api/cases/${id}/followups`),
+  followups: (state: 'pending' | 'all' | 'lapsed' = 'pending') => request<Followup[]>(`/api/followups?state=${state}`),
+  runFollowups: () => request<{ ok: boolean; created: number; settled: number; acted: number; lapsed: number; errors: number }>('/api/followups/run', { method: 'POST' }),
+  cancelFollowup: (id: number) => request<Followup>(`/api/followups/${id}/cancel`, { method: 'POST' }),
+  markFix: (attemptId: number, action: 'merged' | 'closed') =>
+    request<{ ok: boolean }>(`/api/fix-attempts/${attemptId}/mark`, { method: 'POST', body: JSON.stringify({ action }) }),
+
+  // learning
+  feedback: (caseId: number, body: { target_type: 'message' | 'classification'; target_id: number; verdict: 'up' | 'down' | 'correction'; correction?: string }) =>
+    request<Feedback>(`/api/cases/${caseId}/feedback`, { method: 'POST', body: JSON.stringify(body) }),
+  myFeedback: (caseId: number) => request<Feedback[]>(`/api/cases/${caseId}/feedback`),
+  myMemory: () => request<MemoryEntry[]>('/api/me/memory'),
+  forget: (key: string) => request<{ ok: boolean }>(`/api/me/memory/${encodeURIComponent(key)}`, { method: 'DELETE' }),
+
+  // notifications + insights
+  notifications: () => request<Notification[]>('/api/notifications'),
+  notificationSummary: () => request<{ unread: number }>('/api/notifications/summary'),
+  readNotification: (id: number) => request<{ ok: boolean }>(`/api/notifications/${id}/read`, { method: 'POST' }),
+  readAllNotifications: () => request<{ ok: boolean }>('/api/notifications/read-all', { method: 'POST' }),
+  insights: () => request<Insights>('/api/insights'),
 }
 
 /** Subscribe to a case's live event stream. Returns an unsubscribe function. */
@@ -430,7 +562,7 @@ export function subscribeCase(
 ): () => void {
   const token = tokenStore.get()
   const es = new EventSource(`/api/cases/${caseId}/stream?access_token=${encodeURIComponent(token ?? '')}`)
-  const events = ['message.created', 'run.started', 'run.finished', 'step', 'case.updated', 'classification', 'evidence', 'hypothesis', 'fix_attempt', 'product']
+  const events = ['message.created', 'run.started', 'run.finished', 'step', 'case.updated', 'classification', 'evidence', 'hypothesis', 'fix_attempt', 'product', 'followups.updated', 'feedback']
   for (const name of events) {
     es.addEventListener(name, (e) => {
       try {

@@ -306,7 +306,7 @@ def run_case(case_id: int, trigger: str, **payload: Any) -> None:
     db = SessionLocal()
     try:
         case = db.get(Case, case_id)
-        if not case or case.stage == "closed":
+        if not case or (case.stage == "closed" and trigger != "message"):
             return
         run = AgentRun(case_id=case.id, trigger=trigger, status="running")
         db.add(run)

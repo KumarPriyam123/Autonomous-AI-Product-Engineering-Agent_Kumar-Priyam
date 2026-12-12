@@ -2,6 +2,18 @@
 
 Updated every phase. Items marked *planned* are scheduled in [ROADMAP.md](ROADMAP.md).
 
+## As of Phase 5
+
+| Area | Limitation | Why / plan |
+| --- | --- | --- |
+| Live Gemini runs | Phase 5 was verified with tests and a scripted story (`python -m app.demo.replay ownership`); `GEMINI_API_KEY` was not set in the build environment | Run the scenarios with the key; Phase 7 evals measure the real model |
+| Scheduler | Runs inside the single API process; with several replicas each would tick (follow-ups are idempotent per row, but reminders could double) | Use a DB lock (`SELECT ... FOR UPDATE SKIP LOCKED` on Postgres) or a single scheduler replica when scaling out |
+| Reminder timing | Backoff is in wall-clock minutes; no working-hours or holiday calendar | Add a calendar per team if reminders at night become a problem |
+| Lessons | Written from the correction text as given, without summarising or de-duplicating; similar corrections create separate lessons | A cheap-model consolidation pass, or PM review of lessons in the Knowledge screen |
+| Notifications | In-app only (by design), polled every 15 s, no per-user SSE stream yet | `events.channel_for_user` exists; wire a user stream if polling is too slow |
+| Webhook | Only `pull_request` events; branch / title matching for tickets (`ENG-123`) | Enough for the flow; issue and review events are not needed yet |
+| Schema changes | Still no migrations: Phase 5 adds `cases.closed_at`, `cases.reopen_count`, `tickets.blocked_reason` and follow-up columns; recreate dev DBs (`python -m app.seed --reset`) | Alembic before the Azure deployment (Phase 7) |
+
 ## As of Phase 4
 
 | Area | Limitation | Why / plan |
@@ -10,8 +22,8 @@ Updated every phase. Items marked *planned* are scheduled in [ROADMAP.md](ROADMA
 | Conflict detection | Contradictions are caught in code only when the model uses the same topic key as the agreed decision; a contradiction filed under a new topic relies on the model reading the agreed topics in its context | Visible in the decision log; Phase 7 evals measure "conflict detected" |
 | PRD sections | A list section the model passes replaces the old one (an empty list clears it); a model that sends every field empty would clear carried-over lists | Prompt and tool description say to omit unchanged sections; the diff view shows any loss |
 | Schema changes | No migrations: Phase 4 adds columns (`decisions.source_message_id`, conflict outcome fields, `tickets.prd_id`), so an existing dev database must be recreated (`python -m app.seed --reset`) | Add Alembic before the Azure deployment (Phase 7) |
-| Tickets | Tickets live in CredResolve only; no Jira / Linear sync and no status changes yet | Ticket tracking and blockers: *planned*, Phase 5 |
-| Follow-ups | Pending approvals and conflicts are not chased automatically yet | Scheduler: *planned*, Phase 5 |
+| Tickets | Tickets live in CredResolve only; no Jira / Linear sync and no status changes yet | status, blockers and PR links done in Phase 5; external sync still not built |
+| Follow-ups | Pending approvals and conflicts are not chased automatically yet | done in Phase 5 (approvals; open conflicts surface in the PM's inbox and notifications) |
 
 ## As of Phase 3
 

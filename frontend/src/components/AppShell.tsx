@@ -5,6 +5,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { cn, ROLE_LABEL } from '@/lib/utils'
+import { NotificationBell } from './ownership'
 import { Avatar, Button, Wordmark } from './ui'
 
 interface NavItem {
@@ -19,9 +20,9 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: '/cases', label: 'Cases', icon: Inbox },
   { to: '/approvals', label: 'Approvals', icon: CheckSquare, badge: 'inbox' },
-  { to: '/tickets', label: 'Tickets', icon: Ticket, soon: true },
+  { to: '/tickets', label: 'Tickets', icon: Ticket },
   { to: '/knowledge', label: 'Knowledge', icon: BookOpen, permission: 'knowledge.read' },
-  { to: '/insights', label: 'Insights', icon: LayoutDashboard, permission: 'metrics.read', soon: true },
+  { to: '/insights', label: 'Insights', icon: LayoutDashboard, permission: 'metrics.read' },
   { to: '/evals', label: 'Evaluations', icon: FlaskConical, permission: 'eval.run', soon: true },
   { to: '/control', label: 'Control room', icon: ShieldAlert, permission: 'faults.manage' },
 ]
@@ -36,8 +37,9 @@ export default function AppShell() {
   return (
     <div className="flex h-full">
       <aside className="hidden w-[248px] shrink-0 flex-col border-r border-line bg-[#0b0b0f] md:flex">
-        <div className="px-4 pb-3 pt-4">
+        <div className="flex items-center justify-between px-4 pb-3 pt-4">
           <Wordmark />
+          <NotificationBell />
         </div>
         <div className="px-3">
           <Button className="w-full justify-center" icon={<Plus className="h-4 w-4" />} onClick={() => navigate('/cases/new')}>

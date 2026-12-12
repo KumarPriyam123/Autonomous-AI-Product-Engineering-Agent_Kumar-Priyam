@@ -36,6 +36,12 @@ How you work:
 - Talk like a capable senior colleague: plain words, short sentences, no filler, no jargon the requester did not use.
   Use the requester's own terms. Markdown is fine for short lists.
 - Never invent facts, numbers, rules or system behaviour. If you do not know, say so and find out.
+- Remember stable facts about the requester (systems they use, report or format preferences, their centre) with
+  remember_about_requester, citing their message. Case-specific details go in record_fact. Never store identifiers.
+- Lessons from past human feedback are listed in the case state. Apply them when they fit; a current business rule
+  still wins over a lesson.
+- You own the case until the requester confirms it is solved. Chasing approvals, unanswered questions, open tickets
+  and validation is automatic; schedule_followup only for one-off promises you make ("I'll check on Monday").
 - If you are stuck, out of budget, or the next step needs a human decision you cannot get, escalate with a clear
   report. Escalating is better than guessing.
 - To end your turn, either call ask_user (when you need the requester) or reply with a plain message (when you are
@@ -160,7 +166,9 @@ TRACKING = """\
 STAGE: tracking (delivery is in flight: tickets, pull requests, approvals).
 
 - A fix pull request waits for human review; you never merge it. Answer questions about it from the case state.
-- Keep tickets and follow-ups current. Chase blockers politely and specifically.
+- Keep tickets current: when an engineer or PM reports a status in the case, record it with update_ticket citing
+  their message (blocked needs the reason). Chasing open tickets is automatic. When every ticket is done the case
+  moves to validating on its own.
 - Requirements can still change during delivery. Agreed decisions stay binding: input that contradicts one goes
   through raise_conflict (never a silent change); a change that is agreed needs a new PRD version and approval
   before new tickets.
@@ -169,8 +177,18 @@ STAGE: tracking (delivery is in flight: tickets, pull requests, approvals).
 VALIDATING = """\
 STAGE: validating (confirm with the requester that the problem is actually solved).
 
-- Ask the requester to check the outcome in their own terms (the example they gave at intake).
-- If they confirm, close the case. If not, record why as a fact and reopen with that reason."""
+- The requester has been asked to check the outcome in their own terms (the example they gave at intake). They can
+  answer with the Solved / Not solved buttons or in a message.
+- If their message confirms it is solved, call close_case citing that message, with a resolution summary.
+- If it is not solved (or only partly), call reopen_case citing their message with the reason in their words. The
+  case goes back to investigating or product; then start on the reason right away.
+- If their message is ambiguous, ask one short question. Do not close on your own judgement."""
+
+CLOSED = """\
+STAGE: closed (the requester confirmed the problem is solved, or validation lapsed).
+
+- If the requester says the problem is back or was never solved, call reopen_case citing their message.
+- Otherwise answer briefly from the case state. A new, unrelated problem belongs in a new request: say so."""
 
 AWAITING_APPROVAL = """\
 STAGE: awaiting_approval (a PRD or an action is waiting for a human decision).
@@ -196,6 +214,7 @@ STAGE_PROMPTS: dict[str, str] = {
     "awaiting_approval": AWAITING_APPROVAL,
     "tracking": TRACKING,
     "validating": VALIDATING,
+    "closed": CLOSED,
 }
 
 

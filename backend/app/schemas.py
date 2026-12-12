@@ -67,6 +67,7 @@ class CaseSummaryOut(ORM):
     stage: str
     type: str
     priority: str
+    reopen_count: int = 0
     requester: UserOut
     agent_busy: bool
     cost_usd: float
@@ -124,6 +125,10 @@ class CaseDetailOut(CaseSummaryOut):
     messages: list[MessageOut] = []
     classifications: list[ClassificationOut] = []
     facts: list[FactOut] = []
+    closed_at: datetime | None = None
+    reopen_count: int = 0
+    # What the agent remembers about the requester (shown to the requester and to staff)
+    requester_memory: list[dict[str, Any]] = []
 
 
 class EvidenceOut(ORM):
@@ -288,8 +293,75 @@ class TicketOut(ORM):
     acceptance_criteria: list[str]
     status: str
     depends_on: list[str] = []
+    # dependencies that are not done yet, e.g. [{"key": "ENG-101", "status": "in_progress"}]
+    waiting_on: list[dict[str, str]] = []
+    blocked_reason: str = ""
+    external_ref: str = ""
+    assignee: UserRef | None = None
     prd_version: int | None = None
+    case_id: int | None = None
+    case_key: str = ""
+    case_title: str = ""
+    case_stage: str = ""
     created_at: datetime
+    updated_at: datetime | None = None
+
+
+class TicketUpdateIn(BaseModel):
+    status: str | None = None
+    blocked_reason: str | None = Field(default=None, max_length=500)
+    assignee_id: int | None = None
+    external_ref: str | None = Field(default=None, max_length=200)
+
+
+class ValidateIn(BaseModel):
+    solved: bool
+    comment: str = Field(default="", max_length=2000)
+
+
+class ReopenIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+class FeedbackIn(BaseModel):
+    target_type: str = Field(pattern=r"^(message|classification)$")
+    target_id: int
+    verdict: str = Field(pattern=r"^(up|down|correction)$")
+    correction: str = Field(default="", max_length=2000)
+
+
+class FeedbackOut(ORM):
+    id: int
+    target_type: str
+    target_id: int
+    verdict: str
+    correction: str
+    created_at: datetime
+
+
+class FollowupOut(ORM):
+    id: int
+    case_id: int
+    kind: str
+    target_role: str
+    target_user_id: int | None
+    ref: str
+    message: str
+    due_at: datetime
+    status: str
+    attempts: int
+    max_attempts: int
+    last_attempt_at: datetime | None
+    result: str
+    created_by: str
+    created_at: datetime
+    case_key: str = ""
+    case_title: str = ""
+    target_name: str = ""
+
+
+class FixMarkIn(BaseModel):
+    action: str = Field(pattern=r"^(merged|closed)$")
 
 
 class ProductOut(BaseModel):

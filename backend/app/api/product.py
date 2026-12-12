@@ -74,7 +74,8 @@ def conflict_out(db: Session, c: Conflict, users: _Users, case: Case | None = No
 
 def approval_out(db: Session, a: Approval, users: _Users, viewer: User, *, with_prd: bool = False) -> ApprovalOut:
     case = db.get(Case, a.case_id)
-    prd = db.get(PRD, (a.details or {}).get("prd_id")) if with_prd and a.kind == "prd" else None
+    prd_id = (a.details or {}).get("prd_id")
+    prd = db.get(PRD, prd_id) if with_prd and a.kind == "prd" and prd_id else None
     return ApprovalOut(
         id=a.id, case_id=a.case_id, kind=a.kind, title=a.title, details=a.details or {},
         requested_from_role=a.requested_from_role, status=a.status, decided_by=users.ref(a.decided_by),
@@ -85,12 +86,18 @@ def approval_out(db: Session, a: Approval, users: _Users, viewer: User, *, with_
         prd=prd_out(prd, users) if prd else None)
 
 
-def ticket_out(db: Session, t: Ticket) -> TicketOut:
-    keys = [db.get(Ticket, i).key for i in t.depends_on if db.get(Ticket, i)]
+def ticket_out(db: Session, t: Ticket, users: _Users | None = None) -> TicketOut:
+    deps = [d for d in (db.get(Ticket, i) for i in t.depends_on or []) if d]
     prd = db.get(PRD, t.prd_id) if t.prd_id else None
+    case = db.get(Case, t.case_id)
+    users = users or _Users(db)
     return TicketOut(id=t.id, key=t.key, title=t.title, description=t.description,
-                     acceptance_criteria=t.acceptance_criteria, status=t.status, depends_on=keys,
-                     prd_version=prd.version if prd else None, created_at=t.created_at)
+                     acceptance_criteria=t.acceptance_criteria, status=t.status, depends_on=[d.key for d in deps],
+                     waiting_on=[{"key": d.key, "status": d.status} for d in deps if d.status != "done"],
+                     blocked_reason=t.blocked_reason or "", external_ref=t.external_ref or "",
+                     assignee=users.ref(t.assignee_id), prd_version=prd.version if prd else None,
+                     case_id=case.id, case_key=case.key, case_title=case.title, case_stage=case.stage,
+                     created_at=t.created_at, updated_at=t.updated_at)
 
 
 def _publish(case_id: int, pending: list[tuple[str, dict]]) -> None:

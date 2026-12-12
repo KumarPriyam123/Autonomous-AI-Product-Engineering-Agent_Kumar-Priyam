@@ -103,7 +103,12 @@ Brief:
 - Scenario 4 seed: CR-1004 PRD decisions (CSV, daily) as agreed decisions; Rahul (Finance) and Priya (Ops) give
   contradicting inputs.
 
-## Phase 5: ownership, follow-ups and learning
+## Phase 5: ownership, follow-ups and learning (done)
+
+Status: built as specified. Notes for later phases: follow-up timings live in `policy.yaml` (`followups:`); the
+Control room can fire all pending follow-ups for a live demo; `python -m app.demo.replay ownership` scripts the
+Phase 5 story; lessons are `knowledge_items` of kind `lesson` (Phase 6 can add a lesson review view in Knowledge).
+
 
 - Scheduler loop (asyncio task in the API process) over `followups`: chase pending approvals, ask for missing info,
   check ticket status, ask requester to validate; retries and backoff.
