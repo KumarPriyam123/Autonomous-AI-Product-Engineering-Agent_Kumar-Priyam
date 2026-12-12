@@ -28,7 +28,7 @@ const NAV: NavItem[] = [
   { to: '/knowledge', label: 'Knowledge', icon: BookOpen, permission: 'knowledge.read' },
   { to: '/demo', label: 'Demo scenarios', icon: PlayCircle, permission: 'case.create', section: 'platform' },
   { to: '/insights', label: 'Insights', icon: LayoutDashboard, permission: 'metrics.read', section: 'platform' },
-  { to: '/evals', label: 'Evaluations', icon: FlaskConical, permission: 'eval.run', soon: true, section: 'platform' },
+  { to: '/evals', label: 'Evaluations', icon: FlaskConical, permission: 'metrics.read', section: 'platform' },
   { to: '/control', label: 'Control room', icon: ShieldAlert, permission: 'faults.manage', section: 'platform' },
 ]
 

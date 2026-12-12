@@ -16,7 +16,7 @@ const Knowledge = lazy(() => import('@/pages/Knowledge'))
 const Insights = lazy(() => import('@/pages/Insights'))
 const Demo = lazy(() => import('@/pages/Demo'))
 const ControlRoom = lazy(() => import('@/pages/ControlRoom'))
-const Soon = lazy(() => import('@/pages/Soon'))
+const Evals = lazy(() => import('@/pages/Evals'))
 
 function ScreenLoading() {
   return (
@@ -57,7 +57,7 @@ export default function App() {
           <Route path="/approvals" element={<Approvals />} />
           <Route path="/tickets" element={<Tickets />} />
           <Route path="/insights" element={<Insights />} />
-          <Route path="/evals" element={<Soon title="Evaluations" subtitle="Scenario suite results and quality trends." phase="Phase 7" />} />
+          <Route path="/evals" element={<Evals />} />
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Route>
       </Routes>
