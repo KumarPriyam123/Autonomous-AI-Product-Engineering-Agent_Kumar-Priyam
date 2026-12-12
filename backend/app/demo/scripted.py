@@ -10,6 +10,8 @@ is reached, so it can cite ids (evidence, hypotheses) created by earlier tool ca
 """
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -21,6 +23,21 @@ from ..models import Evidence, Hypothesis
 Item = dict[str, Any] | Callable[[], dict[str, Any]]
 
 
+# Seconds to wait before each scripted model turn. 0 for the CLI and tests; the in-app demo
+# panel sets it per thread so a viewer can watch the agent work step by step.
+_pace = threading.local()
+
+
+def set_pace(seconds: float) -> None:
+    _pace.seconds = max(0.0, seconds)
+
+
+def pace() -> None:
+    s = getattr(_pace, "seconds", 0.0)
+    if s:
+        time.sleep(s)
+
+
 class Steps:
     """FakeProvider script: pops the next scripted turn on every model call."""
 
@@ -30,6 +47,7 @@ class Steps:
     def __call__(self, system, turns, tools) -> dict[str, Any]:
         if not self.items:
             return {"text": "(scripted demo: no more steps)"}
+        pace()
         item = self.items.pop(0)
         return item() if callable(item) else item
 
