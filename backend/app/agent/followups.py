@@ -40,7 +40,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     "custom": {"first_after_minutes": 60, "backoff": 2.0, "max_attempts": 1, "lapse_to_role": ""},
 }
 KIND_LABEL = {"chase_approval": "Chase approval", "ask_info": "Missing information", "check_ticket": "Ticket check",
-              "validate_fix": "Confirm the fix", "custom": "Follow-up"}
+              "validate_fix": "Confirm it's solved", "custom": "Follow-up"}
 
 Pending = dict[int, list[tuple[str, dict[str, Any]]]]
 
@@ -192,7 +192,7 @@ def act(db: Session, f: Followup, case: Case, now: datetime, emit) -> str:
     if f.kind == "validate_fix":
         actions.notify_user(db, case, case.requester_id, kind="followup",
                             title=f"{case.key}: is it solved?", body="Please confirm the fix works for you.")
-        _note(db, case, f"Asked {case.requester.name} again to confirm the fix ({tag}).", f, emit,
+        _note(db, case, f"Asked {case.requester.name} again to confirm whether it is solved ({tag}).", f, emit,
               target=case.requester.name)
         return "asked requester to validate"
     if f.kind == "check_ticket":
@@ -201,7 +201,8 @@ def act(db: Session, f: Followup, case: Case, now: datetime, emit) -> str:
         for t in rows:
             counts[t.status] = counts.get(t.status, 0) + 1
         blocked = [t for t in rows if t.status == "blocked"]
-        since = _aware(f.last_attempt_at) or _aware(f.created_at)
+        # stale = no update since the previous check (first check: within one check interval)
+        since = _aware(f.last_attempt_at) or now - timedelta(minutes=float(config(f.kind)["first_after_minutes"]))
         stale = [t for t in rows if t.status not in ("done", "blocked") and (_aware(t.updated_at) or since) <= since]
         summary = ", ".join(f"{v} {lifecycle.TICKET_LABEL[k].lower()}" for k, v in counts.items())
         if blocked:

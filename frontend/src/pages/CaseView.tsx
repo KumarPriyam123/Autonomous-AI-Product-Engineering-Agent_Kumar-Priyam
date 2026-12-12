@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Activity, ArrowLeft, ArrowUp, CircleDollarSign, FileText, Fingerprint, History, ListChecks, MessagesSquare, Microscope, PencilLine, UserRound } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowUp, CircleDollarSign, RotateCcw, FileText, Fingerprint, History, ListChecks, MessagesSquare, Microscope, PencilLine, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Link, useParams } from 'react-router-dom'
@@ -8,9 +8,10 @@ import remarkGfm from 'remark-gfm'
 import { toast } from 'sonner'
 import { ActivityTimeline, ClassificationEvent, ConfidenceMeter, EscalationNote, FindingCard, LiveStatus, PrCard, QuestionCard, TRIGGER_LABEL } from '@/components/agent'
 import { InvestigationView } from '@/components/investigation'
+import { FeedbackBar, FollowupNudge, FollowupsPanel, LifecycleEvent, MemoryPanel, PrActions, useMyFeedback, ValidationCard } from '@/components/ownership'
 import { ApprovalRequestCard, ConflictChatCard, hasProduct, ProductEvent, productCounts, ProductView } from '@/components/product'
 import { AgentAvatar, Avatar, Badge, Button, EmptyState, Kbd, SectionLabel, Skeleton, stageTone, Textarea, typeTone } from '@/components/ui'
-import { api, subscribeCase, type CaseDetail, type Investigation, type Message } from '@/lib/api'
+import { api, subscribeCase, type CaseDetail, type Feedback, type Investigation, type Message } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { cn, formatTime, STAGE_LABEL, timeAgo, TYPE_LABEL, usd } from '@/lib/utils'
 
@@ -41,6 +42,8 @@ export default function CaseView() {
       if (event === 'step' || event.startsWith('run.')) qc.invalidateQueries({ queryKey: ['steps', id] })
       if (['evidence', 'hypothesis', 'fix_attempt', 'run.finished'].includes(event)) qc.invalidateQueries({ queryKey: ['investigation', id] })
       if (['product', 'run.finished', 'case.updated'].includes(event)) qc.invalidateQueries({ queryKey: ['product', id] })
+      if (['followups.updated', 'case.updated', 'message.created'].includes(event)) qc.invalidateQueries({ queryKey: ['followups', id] })
+      if (event === 'feedback') qc.invalidateQueries({ queryKey: ['feedback', id] })
       qc.invalidateQueries({ queryKey: ['timeline', id] })
     })
   }, [id, qc])
@@ -71,10 +74,12 @@ export default function CaseView() {
         <div className="flex items-center gap-2">
           <Badge tone={typeTone(c.type)}>{TYPE_LABEL[c.type]}</Badge>
           <Badge tone={stageTone(c.stage)} dot>{STAGE_LABEL[c.stage] ?? c.stage}</Badge>
+          {c.reopen_count > 0 && <Badge tone="warn"><RotateCcw className="h-3 w-3" /> reopened {c.reopen_count}x</Badge>}
           <span className="ml-1 flex items-center gap-1 rounded-full border border-line px-2 py-0.5 font-mono text-[11.5px] text-fg-subtle" title="Model spend on this case">
             <CircleDollarSign className="h-3 w-3" />
             {usd(c.cost_usd)}
           </span>
+          <ReopenControl c={c} />
         </div>
       </header>
 
@@ -156,6 +161,8 @@ function Conversation({ c, onEvidence, onInvestigation, onProduct }: { c: CaseDe
   const bottom = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const { data: steps } = useQuery({ queryKey: ['steps', c.id], queryFn: () => api.steps(c.id) })
+  const votes = useMyFeedback(c.id)
+  const lastValidationIdx = c.messages.map((m) => m.meta?.kind).lastIndexOf('validation_request')
 
   const send = useMutation({
     mutationFn: (content: string) => api.sendMessage(c.id, content),
@@ -200,11 +207,20 @@ function Conversation({ c, onEvidence, onInvestigation, onProduct }: { c: CaseDe
                 )
               if (m.author_type === 'agent' && kind === 'escalation') return <EscalationNote key={m.id} m={m} />
               if (m.author_type === 'agent' && kind === 'finding') return <FindingCard key={m.id} m={m} onEvidence={onEvidence} />
-              if (m.author_type === 'agent' && kind === 'pr') return <PrCard key={m.id} m={m} onOpen={onInvestigation} />
+              if (m.author_type === 'agent' && kind === 'pr')
+                return (
+                  <div key={m.id}>
+                    <PrCard m={m} onOpen={onInvestigation} />
+                    <PrActions caseId={c.id} attemptId={m.meta.attempt_id as number | undefined} />
+                  </div>
+                )
+              if (m.author_type === 'agent' && kind === 'validation_request') return <ValidationCard key={m.id} m={m} c={c} live={i === lastValidationIdx} />
+              if (m.author_type === 'agent' && kind === 'followup') return <FollowupNudge key={m.id} m={m} />
+              if (m.author_type === 'system' && ['case_closed', 'case_reopened', 'followup', 'ticket_update', 'pr_closed'].includes(kind ?? '')) return <LifecycleEvent key={m.id} m={m} />
               if (m.author_type === 'agent' && kind === 'conflict') return <ConflictChatCard key={m.id} m={m} onOpen={onProduct} />
               if (m.author_type === 'agent' && kind === 'approval_requested') return <ApprovalRequestCard key={m.id} m={m} onOpen={onProduct} />
               if (m.author_type === 'system' && ['conflict_resolved', 'approval_decided', 'ticket'].includes(kind ?? '')) return <ProductEvent key={m.id} m={m} />
-              return <Bubble key={m.id} m={m} mine={m.author_id === user?.id} />
+              return <Bubble key={m.id} m={m} mine={m.author_id === user?.id} caseId={c.id} vote={votes.get(m.id)} />
             })}
           </AnimatePresence>
           {c.agent_busy && <LiveStatus steps={steps} />}
@@ -226,7 +242,7 @@ function Conversation({ c, onEvidence, onInvestigation, onProduct }: { c: CaseDe
                   submit()
                 }
               }}
-              placeholder="Reply to the agent, add context or correct it…"
+              placeholder={c.stage === 'closed' ? 'This case is closed. If the problem is back, say so here and the agent reopens it.' : 'Reply to the agent, add context or correct it…'}
               className="border-0 bg-transparent focus:ring-0"
             />
             <div className="flex items-center justify-between px-2 pb-1">
@@ -242,7 +258,7 @@ function Conversation({ c, onEvidence, onInvestigation, onProduct }: { c: CaseDe
   )
 }
 
-function Bubble({ m, mine }: { m: Message; mine: boolean }) {
+function Bubble({ m, mine, caseId, vote }: { m: Message; mine: boolean; caseId: number; vote?: Feedback }) {
   const isAgent = m.author_type === 'agent'
   if (m.author_type === 'system') {
     return (
@@ -258,7 +274,7 @@ function Bubble({ m, mine }: { m: Message; mine: boolean }) {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className={cn('flex gap-3', mine && !isAgent && 'flex-row-reverse')}
+      className={cn('group flex gap-3', mine && !isAgent && 'flex-row-reverse')}
     >
       {isAgent ? <AgentAvatar size={30} /> : <Avatar name={m.author?.name ?? 'User'} color={m.author?.avatar_color} size={30} />}
       <div className={cn('min-w-0 max-w-[85%]', mine && !isAgent && 'items-end text-right')}>
@@ -276,6 +292,7 @@ function Bubble({ m, mine }: { m: Message; mine: boolean }) {
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
           </div>
         </div>
+        {isAgent && <FeedbackBar caseId={caseId} messageId={m.id} mine={vote} />}
       </div>
     </motion.div>
   )
@@ -384,6 +401,10 @@ function Overview({ c }: { c: CaseDetail }) {
         )}
       </div>
 
+      <FollowupsPanel caseId={c.id} />
+
+      <MemoryPanel c={c} />
+
       <div>
         <SectionLabel>Budget</SectionLabel>
         <div className="grid grid-cols-3 gap-2">
@@ -392,6 +413,39 @@ function Overview({ c }: { c: CaseDetail }) {
           <Stat label="Tokens out" value={c.tokens_out.toLocaleString()} />
         </div>
       </div>
+    </div>
+  )
+}
+
+function ReopenControl({ c }: { c: CaseDetail }) {
+  const { can } = useAuth()
+  const qc = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const reopen = useMutation({
+    mutationFn: () => api.reopen(c.id, reason.trim()),
+    onSuccess: () => {
+      toast.success('Reopened. The agent starts on your reason.')
+      setOpen(false)
+      setReason('')
+      qc.invalidateQueries({ queryKey: ['case', c.id] })
+    },
+    onError: (e) => toast.error((e as Error).message),
+  })
+  if (c.stage !== 'closed' || !can('case.reopen')) return null
+  return (
+    <div className="relative">
+      <Button size="sm" variant="outline" onClick={() => setOpen((o) => !o)} icon={<RotateCcw className="h-3.5 w-3.5" />}>Reopen</Button>
+      {open && (
+        <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="absolute right-0 top-10 z-40 w-[340px] rounded-2xl border border-line-strong bg-surface-2 p-3 shadow-[0_24px_64px_-16px_rgb(0_0_0/0.8)]">
+          <div className="text-[13px] font-medium">What is still wrong?</div>
+          <Textarea autoFocus rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-2 text-[13px]" placeholder="e.g. The 7 pm cut-off is back for Jaipur since this morning." aria-label="Reason to reopen" />
+          <div className="mt-2 flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button size="sm" onClick={() => reopen.mutate()} loading={reopen.isPending} disabled={reason.trim().length < 3}>Reopen case</Button>
+          </div>
+        </motion.div>
+      )}
     </div>
   )
 }

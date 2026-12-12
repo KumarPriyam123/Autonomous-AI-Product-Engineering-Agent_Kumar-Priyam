@@ -9,7 +9,9 @@ import ControlRoom from '@/pages/ControlRoom'
 import Knowledge from '@/pages/Knowledge'
 import Login from '@/pages/Login'
 import NewCase from '@/pages/NewCase'
+import Insights from '@/pages/Insights'
 import Soon from '@/pages/Soon'
+import Tickets from '@/pages/Tickets'
 
 export default function App() {
   const { user, ready } = useAuth()
@@ -37,8 +39,8 @@ export default function App() {
         <Route path="/knowledge" element={<Knowledge />} />
         <Route path="/control" element={<ControlRoom />} />
         <Route path="/approvals" element={<Approvals />} />
-        <Route path="/tickets" element={<Soon title="Tickets" subtitle="Engineering work the agent created and is tracking." phase="Phase 5" />} />
-        <Route path="/insights" element={<Soon title="Insights" subtitle="Resolution rate, cost, latency and override rate." phase="Phase 5" />} />
+        <Route path="/tickets" element={<Tickets />} />
+        <Route path="/insights" element={<Insights />} />
         <Route path="/evals" element={<Soon title="Evaluations" subtitle="Scenario suite results and quality trends." phase="Phase 7" />} />
         <Route path="*" element={<Navigate to="/cases" replace />} />
       </Route>

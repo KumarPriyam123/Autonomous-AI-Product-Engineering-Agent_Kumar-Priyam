@@ -51,7 +51,8 @@ def cancel_followups(db: Session, case: Case, *, kinds: set[str] | None = None, 
 
 
 # --------------------------------------------------------------------------- validation
-def move_to_validating(db: Session, case: Case, *, reason: str, emit: Emit | None = None) -> bool:
+def move_to_validating(db: Session, case: Case, *, reason: str, emit: Emit | None = None,
+                       ask: str | None = None) -> bool:
     """Ask the requester to confirm the outcome. Returns False when the case is not in a stage that can validate."""
     if case.stage not in OPEN_STAGES_FOR_VALIDATION:
         return False
@@ -63,9 +64,9 @@ def move_to_validating(db: Session, case: Case, *, reason: str, emit: Emit | Non
     if first:
         snippet = first.content.strip().splitlines()[0]
         example = f' You first wrote: "{snippet[:160]}{"..." if len(snippet) > 160 else ""}".'
-    actions.post_message(db, case, (
-        f"{reason}\n\nCould you check it on your side, ideally with the same example you started with?{example} "
-        "Tell me with **Solved** or **Not solved** below, or just reply in your own words."),
+    ask = ask or (f"Could you check it on your side, ideally with the same example you started with?{example} "
+                  "Tell me with **Solved** or **Not solved** below, or just reply in your own words.")
+    actions.post_message(db, case, f"{reason}\n\n{ask}",
         meta={"kind": "validation_request", "stage_from": before}, emit=emit)
     actions.notify_user(db, case, case.requester_id, kind="validation",
                         title=f"{case.key}: please confirm the fix works", body=reason[:300])
@@ -191,7 +192,7 @@ def update_ticket(db: Session, t: Ticket, *, status: str | None = None, blocked_
         audit.record(db, action="ticket.updated", actor_type=actor_type, actor_id=actor_id, case_id=case.id,
                      payload={"ticket": t.key, "from": before, "to": t.status, "blocked_reason": t.blocked_reason})
         if emit:
-            emit("product.updated", {"what": "ticket"})
+            emit("product", {"case_id": case.id, "what": "ticket"})
         maybe_all_done(db, case, emit=emit)
     return t
 
@@ -249,7 +250,7 @@ def pr_event(db: Session, *, action: str, merged: bool, branch: str, url: str, t
                                 body=url or attempt.branch)
             audit.record(db, action="fix.pr_closed", actor_type="system", case_id=case.id,
                          payload={"attempt": attempt.attempt_no, "branch": branch})
-        em("investigation.updated", {"what": "fix_attempt"})
+        em("fix_attempt", {"id": attempt.id, "status": attempt.status})
         out["fix_attempt"] = attempt.id
         out["cases"].append(case.key)
 

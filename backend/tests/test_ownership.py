@@ -512,3 +512,14 @@ def test_lifecycle_guards():
     finally:
         db.rollback()
         db.close()
+
+
+def test_ticket_check_nudges_engineering_only_about_stale_tickets(client):
+    cid = new_case("Build the leaderboard.")
+    (a_id, a_key), (b_id, b_key) = _tickets(cid, chain=False)
+    tick(cid)  # fresh tickets: nothing stale, nothing blocked -> no note in the case
+    assert notes(cid) == []
+    later = utcnow() + timedelta(days=3)
+    tick(cid, now=later)  # three days without movement
+    assert f"No movement on {a_key}, {b_key}" in notes(cid)[-1].content
+    assert any(n.kind == "followup" and "no movement" in n.title for n in rows(Notification, cid))

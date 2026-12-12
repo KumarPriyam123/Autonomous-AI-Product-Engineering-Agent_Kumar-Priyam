@@ -4,6 +4,8 @@
     python -m app.demo.replay dashboard emi      # some of them
     python -m app.demo.replay emi --forced-failure
     python -m app.demo.replay productivity conflict   # Scenarios 2 and 4 (product path)
+    python -m app.demo.replay ownership          # all five, then the Phase 5 story (merge, validate, tickets,
+                                                 # feedback, memory, follow-ups)
 
 Each scenario becomes a normal case (opened by the scenario's requester) that the real
 agent loop works on, with the model's decisions scripted (see ``scripted.py``). Use a
@@ -23,7 +25,7 @@ from ..llm.fake import FakeProvider
 from ..llm.router import LLMRouter, set_router
 from ..models import Case, Message, User
 from ..seed import seed_if_empty
-from . import product_flows, scripted
+from . import ownership_flow, product_flows, scripted
 
 
 def open_case(text: str, email: str) -> int:
@@ -44,6 +46,7 @@ def open_case(text: str, email: str) -> int:
 
 PRODUCT = {"productivity": lambda: product_flows.run_scenario_2(open_case), "conflict": product_flows.run_scenario_4}
 ALL = ["dashboard", "productivity", "calling_hours", "conflict", "emi"]
+EXTRA = ["ownership"]
 
 
 def replay(name: str, *, forced_failure: bool = False) -> int:
@@ -70,19 +73,23 @@ def replay(name: str, *, forced_failure: bool = False) -> int:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("scenarios", nargs="*", help=f"any of: {', '.join(ALL)} (default: all)")
+    p.add_argument("scenarios", nargs="*", help=f"any of: {', '.join(ALL + EXTRA)} (default: the five scenarios)")
     p.add_argument("--forced-failure", action="store_true", help="enable force_test_failure (EMI escalation)")
     args = p.parse_args()
-    unknown = [s for s in args.scenarios if s not in ALL]
+    unknown = [s for s in args.scenarios if s not in ALL + EXTRA]
     if unknown:
         p.error(f"unknown scenario(s): {', '.join(unknown)}")
     seed_if_empty()
-    for name in args.scenarios or ALL:
+    names = [s for s in args.scenarios if s in ALL] or ALL
+    for name in names:
         cid = replay(name, forced_failure=args.forced_failure)
         db = SessionLocal()
         case = db.get(Case, cid)
         print(f"{name}: {case.key} stage={case.stage} type={case.type}")
         db.close()
+    if "ownership" in args.scenarios:
+        for k, v in ownership_flow.run().items():
+            print(f"ownership/{k}: {v}")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Cpu, Fingerprint, GitPullRequest, ShieldAlert, ShieldCheck, ShieldX, Zap } from 'lucide-react'
+import { AlarmClock, Cpu, Fingerprint, GitPullRequest, Play, ShieldAlert, ShieldCheck, ShieldX, Zap } from 'lucide-react'
+import { FollowupRow } from '@/components/ownership'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/AppShell'
 import { Badge, Button, Card, CardHeader, Switch } from '@/components/ui'
@@ -18,6 +19,15 @@ export default function ControlRoom() {
     },
   })
   const active = faults?.filter((f) => f.enabled).length ?? 0
+  const { data: fus } = useQuery({ queryKey: ['followups-all'], queryFn: () => api.followups('pending'), refetchInterval: 15000 })
+  const run = useMutation({
+    mutationFn: api.runFollowups,
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['followups-all'] })
+      toast.success(`Follow-ups run: ${r.acted} sent, ${r.settled} settled, ${r.lapsed} handed to a human${r.errors ? `, ${r.errors} failed (will retry)` : ''}`)
+    },
+    onError: (e) => toast.error((e as Error).message),
+  })
 
   return (
     <div className="flex h-full flex-col">
@@ -46,6 +56,17 @@ export default function ControlRoom() {
           </Card>
 
           <div className="space-y-4">
+            <Card>
+              <CardHeader
+                icon={<AlarmClock className="h-4 w-4" />}
+                title="Follow-up scheduler"
+                subtitle="Runs every 30 s with exponential backoff. Fire everything now to demo chasing without waiting hours."
+                action={<Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" loading={run.isPending} onClick={() => run.mutate()} icon={<Play className="h-3.5 w-3.5" />}>Run now</Button>}
+              />
+              <div className="max-h-[280px] space-y-1.5 overflow-y-auto px-5 pb-4">
+                {fus?.length ? fus.map((f) => <FollowupRow key={f.id} f={f} showCase />) : <div className="text-[13px] text-fg-subtle">Nothing pending.</div>}
+              </div>
+            </Card>
             <Card>
               <CardHeader icon={<Fingerprint className="h-4 w-4" />} title="Audit chain" subtitle="Recomputes every hash from the first entry." />
               <div className="flex items-center justify-between gap-4 px-5 py-4">
