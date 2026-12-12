@@ -39,7 +39,7 @@ next action and a deterministic **policy engine** decides whether it is allowed,
    they replace. Nothing is silently overwritten; history is auditable and revisable.
 4. **No production writes exist.** There is no tool that changes production. Fixes land only as pull requests.
 
-## Components (Phase 1 status)
+## Components (status after Phase 2)
 
 | Component | File(s) | Status |
 | --- | --- | --- |
@@ -48,15 +48,49 @@ next action and a deterministic **policy engine** decides whether it is allowed,
 | Auth (JWT) + RBAC permission table | `backend/app/core/security.py`, `core/rbac.py` | done |
 | Hash-chained audit log | `backend/app/core/audit.py` | done |
 | Live events (SSE) | `backend/app/core/events.py`, `api/cases.py` | done |
-| Fault injection | `backend/app/core/faults.py` | done (flags); wired into tools in Phase 2-3 |
+| Fault injection | `backend/app/core/faults.py` | done; tool faults and `llm_malformed` wired into the loop |
 | LLM layer | `backend/app/llm/` (base, gemini, fake, router) | done |
-| Tool registry / gateway | `backend/app/agent/tools/registry.py` | done; tools added Phase 2-5 |
+| Tool registry / gateway | `backend/app/agent/tools/registry.py` | done; provider-portable schemas |
+| Conversation + decision tools | `agent/tools/conversation.py`, `decisions.py` | done: ask_user, record_fact, update_summary, notify, set_classification, escalate, find_similar_cases, search_knowledge |
 | Policy engine | `backend/app/agent/policy.py`, `policy.yaml` | done |
 | Background dispatch | `backend/app/agent/dispatch.py` | done |
-| Case orchestrator (agent loop) | `backend/app/agent/orchestrator.py` | placeholder, Phase 2 |
-| Knowledge base | `backend/app/knowledge/seed/`, `models.KnowledgeItem` | seeded; search in Phase 3 |
+| Case orchestrator (agent loop) | `backend/app/agent/orchestrator.py` | done |
+| Context builder | `backend/app/agent/context.py` | done |
+| Stage prompts | `backend/app/agent/prompts.py` | done |
+| Shared case actions | `backend/app/agent/actions.py` | done (used by tools and the override API) |
+| Knowledge base | `backend/app/knowledge/seed/`, `knowledge/search.py` | seeded; keyword search now, hybrid in Phase 3 |
 | Sandbox app | `sandbox/collectx/` | done |
 | Web app | `frontend/` | shell + core screens; more per phase |
+
+## The agent loop (Phase 2)
+
+```
+trigger (new case, message, override)  ->  dispatch (one run per case, queued)
+  run_case: AgentRun row, case.agent_busy = true
+  loop (max_steps_per_run LLM calls):
+    case cost >= budget?            -> escalate with a message (never silent)
+    system = stage prompt + CASE STATE block (summary, classification, facts, requester profile, knowledge titles)
+    turns  = transcript (newest first until the token budget) + this run's model/tool turns
+    tools  = policy.tools_for_stage(stage), each with an optional "why" argument
+    response = router.generate(tier="agent")        LLMError -> escalate to admin
+    persist llm step (tokens, cost, latency)
+    malformed output?  -> repair prompt (max 2), then escalate
+    plain text?        -> post as reply, end run
+    for each call (ask_user / escalate last):
+        policy.check -> deny: step + reason fed back to the model
+                     -> needs_approval: approvals row, stage awaiting_approval, end run
+                     -> allow: registry.execute (fault injection, validation, timing), step row
+    ask_user / escalate / approval -> end run
+```
+
+Every step commits before its SSE event is published, so the UI never refetches stale state. Requirement gathering
+is driven by the intake prompt (information needs per case type, vague-word challenges, max two questions, explicit
+sufficiency statement) and enforced in code where it matters: `ask_user` rejects a question whose fact is already
+known (confidence >= 0.6), that targets the requester's profile, or that repeats an answered question.
+Classification is append-only: each call writes a new version, links the previous one through `superseded_by`,
+posts an inline system message, and moves the case to the next stage. A human override
+(`POST /api/cases/{id}/classification/override`, permission `classification.override`) is stored the same way plus a
+`feedback` row; the agent may only overturn it with new evidence.
 
 ## Data model
 

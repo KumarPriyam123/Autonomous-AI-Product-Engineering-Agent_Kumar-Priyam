@@ -14,14 +14,21 @@ Each phase is built in its own session and ends with a pull request into `main`.
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Foundation: data model, auth/RBAC, audit chain, LLM layer, policy engine, tool registry, sandbox, UI shell | done |
-| 2 | Agent core: orchestrator loop, context builder, intake and requirement gathering, classification with history | next |
-| 3 | Bug investigation and resolution: investigation tools, hypotheses, knowledge search, test runner, PRs, escalation | |
+| 2 | Agent core: orchestrator loop, context builder, intake and requirement gathering, classification with history | done |
+| 3 | Bug investigation and resolution: investigation tools, hypotheses, knowledge search, test runner, PRs, escalation | next |
 | 4 | Product requirement management: PRD, decisions, conflicts, approvals, tickets | |
 | 5 | Ownership and learning: follow-ups, ticket tracking, validation and reopen, feedback to lessons, insights | |
 | 6 | UI completion and polish across every screen | |
 | 7 | Evaluation framework, Azure deployment, final docs and demo script | |
 
-## Phase 2: agent core
+## Phase 2: agent core (done)
+
+Built as briefed. Notes for later phases: `knowledge/search.py` already exists as a keyword scorer with the
+final function signatures (Phase 3 upgrades it to BM25 + embeddings); `search_knowledge` and `escalate` are
+registered; a `needs_approval` verdict creates an `approvals` row and pauses the case, and resuming after the
+decision is Phase 4/5 work. Every tool call carries an optional `why` argument that the loop strips and stores
+as the step's reasoning, so new tools must not define a top-level `why` field.
+
 
 Goal: a real Gemini-driven conversation that gathers requirements without a questionnaire and classifies the request
 with a reason, revisable later.

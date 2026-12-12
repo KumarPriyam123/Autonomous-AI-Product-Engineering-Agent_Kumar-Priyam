@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Activity, ArrowLeft, ArrowUp, Brain, CircleDollarSign, Fingerprint, History, ListChecks, ShieldCheck, Wrench } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowUp, CircleDollarSign, Fingerprint, History, ListChecks, PencilLine, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Link, useParams } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
 import { toast } from 'sonner'
+import { ActivityTimeline, ClassificationEvent, ConfidenceMeter, EscalationNote, LiveStatus, QuestionCard, TRIGGER_LABEL } from '@/components/agent'
 import { AgentAvatar, Avatar, Badge, Button, EmptyState, Kbd, SectionLabel, Skeleton, stageTone, Textarea, typeTone } from '@/components/ui'
 import { api, subscribeCase, type CaseDetail, type Message } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -80,12 +81,13 @@ export default function CaseView() {
               >
                 <Icon className="h-3.5 w-3.5" />
                 {label}
+                {k === 'activity' && c.agent_busy && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-ink" aria-label="agent working" />}
               </button>
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             {tab === 'overview' && <Overview c={c} />}
-            {tab === 'activity' && <AgentActivity id={c.id} />}
+            {tab === 'activity' && <AgentActivity id={c.id} busy={c.agent_busy} />}
             {tab === 'audit' && <AuditTrail id={c.id} />}
           </div>
         </aside>
@@ -100,6 +102,8 @@ function Conversation({ c }: { c: CaseDetail }) {
   const qc = useQueryClient()
   const [text, setText] = useState('')
   const bottom = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const { data: steps } = useQuery({ queryKey: ['steps', c.id], queryFn: () => api.steps(c.id) })
 
   const send = useMutation({
     mutationFn: (content: string) => api.sendMessage(c.id, content),
@@ -114,6 +118,14 @@ function Conversation({ c }: { c: CaseDetail }) {
     bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [c.messages.length, c.agent_busy])
 
+  // Which agent questions have been answered (a user message came after them)?
+  const lastUserIdx = c.messages.map((m) => m.author_type).lastIndexOf('user')
+  const lastQuestionIdx = c.messages.map((m) => m.meta?.kind).lastIndexOf('question')
+  const pick = (option: string) => {
+    setText((t) => (t.trim() ? `${t.trim()} ${option}` : option))
+    input.current?.focus()
+  }
+
   const submit = () => text.trim() && send.mutate(text.trim())
 
   return (
@@ -121,9 +133,24 @@ function Conversation({ c }: { c: CaseDetail }) {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[760px] space-y-6 px-6 py-8">
           <AnimatePresence initial={false}>
-            {c.messages.map((m) => <Bubble key={m.id} m={m} mine={m.author_id === user?.id} />)}
+            {c.messages.map((m, i) => {
+              const kind = m.meta?.kind
+              if (m.author_type === 'system' && kind === 'classification') return <ClassificationEvent key={m.id} m={m} />
+              if (m.author_type === 'agent' && kind === 'question')
+                return (
+                  <QuestionCard
+                    key={m.id}
+                    m={m}
+                    answered={lastUserIdx > i}
+                    interactive={i === lastQuestionIdx && !c.agent_busy}
+                    onPick={pick}
+                  />
+                )
+              if (m.author_type === 'agent' && kind === 'escalation') return <EscalationNote key={m.id} m={m} />
+              return <Bubble key={m.id} m={m} mine={m.author_id === user?.id} />
+            })}
           </AnimatePresence>
-          {c.agent_busy && <Thinking />}
+          {c.agent_busy && <LiveStatus steps={steps} />}
           <div ref={bottom} />
         </div>
       </div>
@@ -132,6 +159,7 @@ function Conversation({ c }: { c: CaseDetail }) {
         <div className="mx-auto max-w-[760px]">
           <div className="rounded-2xl border border-line-strong bg-surface p-1.5 focus-within:border-brand/50 focus-within:shadow-[var(--shadow-glow)]">
             <Textarea
+              ref={input}
               rows={2}
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -196,74 +224,105 @@ function Bubble({ m, mine }: { m: Message; mine: boolean }) {
   )
 }
 
-function Thinking() {
-  return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-3">
-      <AgentAvatar size={30} thinking />
-      <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3">
-        {[0, 1, 2].map((i) => (
-          <motion.span
-            key={i}
-            className="h-1.5 w-1.5 rounded-full bg-brand-ink"
-            animate={{ opacity: [0.25, 1, 0.25] }}
-            transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.18 }}
-          />
-        ))}
-        <span className="ml-2 text-[12.5px] text-fg-subtle">Working on it</span>
-      </div>
-    </motion.div>
-  )
-}
-
 /* ---------------------------------------------------------------- inspector */
 function Overview({ c }: { c: CaseDetail }) {
+  const { can } = useAuth()
+  const [editing, setEditing] = useState(false)
   const current = [...c.classifications].reverse().find((x) => !x.superseded_by)
+  const earlier = c.classifications.filter((x) => x.superseded_by).reverse()
+  const facts = c.facts.filter((f) => f.status === 'active' && f.key !== 'sufficiency')
+  const replaced = c.facts.filter((f) => f.status === 'superseded').length
   return (
     <div className="space-y-6">
       <div>
-        <SectionLabel>Classification</SectionLabel>
+        <div className="flex items-center justify-between">
+          <SectionLabel>Classification</SectionLabel>
+          {can('classification.override') && !editing && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="-mt-2 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-fg-subtle hover:bg-white/[0.05] hover:text-fg"
+            >
+              <PencilLine className="h-3 w-3" /> Override
+            </button>
+          )}
+        </div>
+        {editing && <OverrideForm c={c} current={current?.label} onDone={() => setEditing(false)} />}
         {current ? (
-          <div className="rounded-xl border border-line bg-surface p-3.5">
-            <div className="flex items-center justify-between">
+          <div className={cn('rounded-xl border border-line bg-surface p-3.5', editing && 'mt-2')}>
+            <div className="flex items-center justify-between gap-2">
               <Badge tone={typeTone(current.label)}>{TYPE_LABEL[current.label] ?? current.label}</Badge>
-              <span className="font-mono text-[11.5px] text-fg-subtle">{Math.round(current.confidence * 100)}% conf · v{current.version}</span>
+              <span className="flex items-center gap-2 text-[11.5px] text-fg-subtle">
+                {current.decided_by === 'human' ? (
+                  <span className="flex items-center gap-1 text-warn"><UserRound className="h-3 w-3" /> human decision</span>
+                ) : (
+                  <ConfidenceMeter value={Math.round(current.confidence * 100)} />
+                )}
+                <span className="font-mono">v{current.version}</span>
+              </span>
             </div>
             <p className="mt-2.5 text-[13px] leading-relaxed text-fg-muted">{current.rationale}</p>
-            {c.classifications.length > 1 && (
+            {current.alt_label && (
+              <p className="mt-2 text-[12px] text-fg-subtle">Runner-up: {TYPE_LABEL[current.alt_label] ?? current.alt_label}</p>
+            )}
+            {earlier.length > 0 && (
               <div className="mt-3 border-t border-line pt-3">
                 <div className="mb-2 flex items-center gap-1.5 text-[11.5px] text-fg-subtle"><History className="h-3 w-3" /> Earlier decisions</div>
-                {c.classifications.filter((x) => x.superseded_by).map((x) => (
-                  <div key={x.id} className="flex items-center gap-2 py-0.5 text-[12px] text-fg-subtle line-through decoration-fg-subtle/50">
-                    v{x.version} {TYPE_LABEL[x.label] ?? x.label} · {x.trigger}
-                  </div>
-                ))}
+                <ol className="space-y-1.5">
+                  {earlier.map((x) => (
+                    <li key={x.id} className="flex items-start gap-2 text-[12px] text-fg-subtle">
+                      <span className="mt-px font-mono">v{x.version}</span>
+                      <span className="min-w-0">
+                        <span className="text-fg-muted line-through decoration-fg-subtle/60">{TYPE_LABEL[x.label] ?? x.label}</span>
+                        {' · '}
+                        {x.decided_by === 'human' ? 'human' : `${Math.round(x.confidence * 100)}%`} · {TRIGGER_LABEL[x.trigger] ?? x.trigger}
+                        <span className="block truncate" title={x.rationale}>{x.rationale}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
               </div>
             )}
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-line-strong p-3.5 text-[13px] text-fg-subtle">
-            Not classified yet. The agent decides once it understands the request.
-          </div>
+          !editing && (
+            <div className="rounded-xl border border-dashed border-line-strong p-3.5 text-[13px] text-fg-subtle">
+              Not classified yet. The agent decides once it understands the request well enough.
+            </div>
+          )
         )}
       </div>
 
+      {c.summary && (
+        <div>
+          <SectionLabel>Agent's summary</SectionLabel>
+          <div className="rounded-xl border border-line bg-surface p-3.5 text-[13px] leading-relaxed text-fg-muted">
+            {c.summary}
+          </div>
+        </div>
+      )}
+
       <div>
         <SectionLabel>What the agent knows</SectionLabel>
-        {c.facts.filter((f) => f.status === 'active').length === 0 ? (
+        {facts.length === 0 ? (
           <div className="rounded-xl border border-dashed border-line-strong p-3.5 text-[13px] text-fg-subtle">
             Facts appear here as they are learned, each with its source and confidence.
           </div>
         ) : (
           <div className="space-y-1.5">
-            {c.facts.filter((f) => f.status === 'active').map((f) => (
+            {facts.map((f) => (
               <div key={f.id} className="rounded-lg border border-line bg-surface px-3 py-2">
-                <div className="flex items-center justify-between text-[11.5px]">
-                  <span className="font-mono text-fg-subtle">{f.key}</span>
-                  <span className="text-fg-subtle">{f.source_type} · {Math.round(f.confidence * 100)}%</span>
+                <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                  <span className="truncate font-mono text-fg-subtle">{f.key}</span>
+                  <span className="flex shrink-0 items-center gap-2 text-fg-subtle">
+                    {f.source_type}
+                    <ConfidenceMeter value={Math.round(f.confidence * 100)} />
+                  </span>
                 </div>
                 <div className="mt-0.5 text-[13px] text-fg">{f.value}</div>
               </div>
             ))}
+            {replaced > 0 && <p className="px-1 pt-1 text-[11.5px] text-fg-subtle">{replaced} earlier value{replaced > 1 ? 's' : ''} replaced and kept in history.</p>}
           </div>
         )}
       </div>
@@ -280,6 +339,57 @@ function Overview({ c }: { c: CaseDetail }) {
   )
 }
 
+const LABELS = ['bug', 'config', 'enhancement', 'feature', 'duplicate'] as const
+
+function OverrideForm({ c, current, onDone }: { c: CaseDetail; current?: string; onDone: () => void }) {
+  const qc = useQueryClient()
+  const [label, setLabel] = useState<string>('')
+  const [reason, setReason] = useState('')
+  const save = useMutation({
+    mutationFn: () => api.overrideClassification(c.id, label, reason.trim()),
+    onSuccess: () => {
+      toast.success(`Reclassified as ${TYPE_LABEL[label]}. The agent will re-plan.`)
+      qc.invalidateQueries({ queryKey: ['case', c.id] })
+      onDone()
+    },
+    onError: (e) => toast.error((e as Error).message),
+  })
+  return (
+    <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl border border-warn/30 bg-warn/[0.04] p-3.5">
+      <div className="text-[12.5px] font-medium text-fg">Correct the classification</div>
+      <p className="mt-0.5 text-[12px] leading-snug text-fg-subtle">Saved as a human decision with your reason. The agent keeps it unless new evidence contradicts it.</p>
+      <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="New classification">
+        {LABELS.filter((l) => l !== current).map((l) => (
+          <button
+            key={l}
+            type="button"
+            role="radio"
+            aria-checked={label === l}
+            onClick={() => setLabel(l)}
+            className={cn('rounded-full transition-opacity', label && label !== l && 'opacity-45 hover:opacity-80')}
+          >
+            <Badge tone={typeTone(l)} className={cn('h-7 px-3 text-[12px]', label === l && 'ring-2 ring-current/40')}>{TYPE_LABEL[l]}</Badge>
+          </button>
+        ))}
+      </div>
+      <Textarea
+        rows={3}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Why? e.g. the ledger and dashboard disagree for the same day, so this is a defect."
+        className="mt-3 text-[13px]"
+        aria-label="Reason for the override"
+      />
+      <div className="mt-2.5 flex justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={onDone}>Cancel</Button>
+        <Button size="sm" onClick={() => save.mutate()} loading={save.isPending} disabled={!label || reason.trim().length < 5}>
+          Save override
+        </Button>
+      </div>
+    </motion.div>
+  )
+}
+
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-line bg-surface px-3 py-2">
@@ -289,35 +399,11 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-const STEP_ICON: Record<string, typeof Brain> = { llm: Brain, tool: Wrench, policy: ShieldCheck }
-
-function AgentActivity({ id }: { id: number }) {
+function AgentActivity({ id, busy }: { id: number; busy: boolean }) {
   const { data } = useQuery({ queryKey: ['steps', id], queryFn: () => api.steps(id) })
   if (!data?.length)
-    return <EmptyState icon={<Activity className="h-5 w-5" />} title="No agent steps yet" body="Every model call and tool call the agent makes shows up here with its cost and latency." />
-  return (
-    <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-line">
-      {data.map((s) => {
-        const Icon = STEP_ICON[s.kind] ?? Wrench
-        return (
-          <li key={s.id} className="relative flex gap-3">
-            <div className={cn('z-10 grid h-7 w-7 shrink-0 place-items-center rounded-lg border bg-surface',
-              s.result_status === 'ok' ? 'border-line' : s.result_status === 'denied' ? 'border-warn/40' : 'border-danger/40')}>
-              <Icon className="h-3.5 w-3.5 text-fg-muted" />
-            </div>
-            <div className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-mono text-[12px] text-fg">{s.tool_name || s.model}</span>
-                <span className="shrink-0 font-mono text-[11px] text-fg-subtle">{s.latency_ms} ms</span>
-              </div>
-              {s.reasoning && <p className="mt-1 text-[12px] leading-snug text-fg-muted">{s.reasoning}</p>}
-              {s.result_preview && <p className="mt-1 line-clamp-3 font-mono text-[11px] text-fg-subtle">{s.result_preview}</p>}
-            </div>
-          </li>
-        )
-      })}
-    </ol>
-  )
+    return <EmptyState icon={<Activity className="h-5 w-5" />} title="No agent steps yet" body="Every model call, tool call and policy decision shows up here live, with its reason, cost and latency." />
+  return <ActivityTimeline steps={data} busy={busy} />
 }
 
 function AuditTrail({ id }: { id: number }) {

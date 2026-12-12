@@ -18,6 +18,36 @@ export interface Session {
   permissions: string[]
 }
 
+export interface AgentQuestion {
+  text: string
+  fact_key: string
+  why?: string
+  options?: string[]
+}
+
+/** Structured meta on messages. `kind` decides how the chat renders the message. */
+export interface MessageMeta {
+  kind?: 'question' | 'reply' | 'classification' | 'escalation' | 'approval_requested' | 'ack' | string
+  questions?: AgentQuestion[]
+  // classification events
+  label?: string
+  previous_label?: string | null
+  confidence?: number
+  rationale?: string
+  sufficiency?: string
+  trigger?: string
+  decided_by?: string
+  actor_name?: string
+  version?: number
+  stage_from?: string
+  stage_to?: string
+  // escalation
+  reason?: string
+  to_role?: string
+  source?: string
+  [key: string]: unknown
+}
+
 export interface Message {
   id: number
   case_id: number
@@ -25,7 +55,7 @@ export interface Message {
   author_id: number | null
   author: User | null
   content: string
-  meta: Record<string, unknown>
+  meta: MessageMeta
   created_at: string
 }
 
@@ -183,6 +213,11 @@ export const api = {
     request<CaseDetail>('/api/cases', { method: 'POST', body: JSON.stringify({ message }) }),
   sendMessage: (id: number, content: string) =>
     request<Message>(`/api/cases/${id}/messages`, { method: 'POST', body: JSON.stringify({ content }) }),
+  overrideClassification: (id: number, label: string, reason: string) =>
+    request<Classification>(`/api/cases/${id}/classification/override`, {
+      method: 'POST',
+      body: JSON.stringify({ label, reason }),
+    }),
   steps: (id: number) => request<Step[]>(`/api/cases/${id}/steps`),
   timeline: (id: number) => request<AuditEntry[]>(`/api/cases/${id}/timeline`),
 
