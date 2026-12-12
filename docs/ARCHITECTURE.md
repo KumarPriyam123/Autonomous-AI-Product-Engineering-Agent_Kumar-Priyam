@@ -39,7 +39,7 @@ next action and a deterministic **policy engine** decides whether it is allowed,
    they replace. Nothing is silently overwritten; history is auditable and revisable.
 4. **No production writes exist.** There is no tool that changes production. Fixes land only as pull requests.
 
-## Components (status after Phase 3)
+## Components (status after Phase 4)
 
 | Component | File(s) | Status |
 | --- | --- | --- |
@@ -63,7 +63,11 @@ next action and a deterministic **policy engine** decides whether it is allowed,
 | Investigation tools | `agent/tools/investigation.py` | done: query_logs, query_db_readonly, call_api_readonly, search_code, read_file, get_config, get_config_history, get_business_rule, add/update_hypothesis, conclude_investigation |
 | Fix tools | `agent/tools/fixing.py`, `integrations/github.py` | done: propose_fix, run_tests, open_pr (GitHub REST or local patch), automatic escalation after the last failed attempt |
 | Investigation API + UI | `GET /api/cases/{id}/investigation`, `frontend/src/components/investigation.tsx` | done: hypothesis board, evidence cards, fix attempts with diff and test output, finding and PR cards in chat |
-| Scripted demo | `backend/app/demo/` | done: offline replay of Scenarios 1, 3, 5 |
+| Product rules | `agent/product.py` | done: decisions (proposed / agreed, who may agree), conflicts, PRD versions rebuilt from decisions, approval and ticket preconditions, PRD diff |
+| Product tools | `agent/tools/product.py` | done: propose_decision, raise_conflict, update_prd, request_approval, create_ticket |
+| Product API | `api/product.py` | done: `GET /api/cases/{id}/product`, `GET /api/cases/{id}/prd/diff`, `GET /api/conflicts`, `POST /api/conflicts/{id}/resolve`, `GET /api/approvals`, `POST /api/approvals/{id}/decide`, `GET /api/inbox/summary` |
+| Product UI | `frontend/src/components/product.tsx`, `pages/Approvals.tsx` | done: PRD document with versions and diff, decision log, conflict resolution, tickets, approvals inbox, chat cards |
+| Scripted demo | `backend/app/demo/` | done: offline replay of all five scenarios (`scripted.py`, `product_flows.py`); CR-1004 seed (`product_seed.py`) |
 | Sandbox app | `sandbox/collectx/` | done |
 | Web app | `frontend/` | shell + core screens; more per phase |
 
@@ -96,6 +100,29 @@ Classification is append-only: each call writes a new version, links the previou
 posts an inline system message, and moves the case to the next stage. A human override
 (`POST /api/cases/{id}/classification/override`, permission `classification.override`) is stored the same way plus a
 `feedback` row; the agent may only overturn it with new evidence.
+
+## Product path (Phase 4)
+
+```
+feature / enhancement -> stage product
+  problem, users, workaround, impact, metric first (tools before questions: knowledge, read replica)
+  propose_decision  -> proposed (agent idea or unconfirmed ask)
+                    -> agreed only with a cited message from the requester, a PM or an approver
+                    -> refused if it contradicts an agreed decision  => raise_conflict
+  raise_conflict    -> conflicts row (open), new input kept as a proposal, agreed one stays active,
+                       PM + approver + both sides notified, conflict card in chat
+  PM / approver     -> POST /api/conflicts/{id}/resolve: keep_existing | accept_new | combine
+                       (losers superseded / rejected, never deleted) -> agent woken (conflict_resolved)
+  update_prd        -> new version: narrative from the model, requirements / proposed / conflicts from the table
+  request_approval  -> refused with open conflicts, no agreed requirement, metric or acceptance criteria
+                       -> approvals row, stage awaiting_approval, end of turn
+  approver          -> POST /api/approvals/{id}/decide -> PRD approved (or changes requested), stage restored,
+                       agent woken (approval)
+  create_ticket     -> only from an approved PRD with no open conflict -> stage tracking
+```
+
+The same rules apply in `tracking` and `awaiting_approval`: input that arrives while work is in flight still goes
+through decisions and conflicts, and changed requirements need a new approved version before new tickets.
 
 ## Data model
 

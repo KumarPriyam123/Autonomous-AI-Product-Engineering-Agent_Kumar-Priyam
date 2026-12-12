@@ -133,6 +133,8 @@ def test_scenario_4_conflict_never_overwrites_agreed_decisions(client):
     prds = rows(PRD, c)
     assert [p.status for p in prds] == ["approved", "superseded", "approved"]
     assert prds[-1].body["requirements_changed_since_approval"] is True
+    assert prds[1].body["open_questions"] and prds[-1].body["open_questions"] == []  # explicitly cleared
+    assert prds[-1].body["success_metrics"] == prds[0].body["success_metrics"]  # omitted, carried over
     assert rows(Ticket, c)[-1].title.startswith("Intraday collections view")
 
     diff = product.diff_versions(prds[0], prds[-1])

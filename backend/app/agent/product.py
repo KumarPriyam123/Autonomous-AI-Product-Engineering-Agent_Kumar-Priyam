@@ -300,8 +300,8 @@ def build_prd_version(db: Session, case: Case, *, title: str = "", sections: dic
         val = sections.get(key)
         body[key] = (val.strip() if isinstance(val, str) and val.strip() else old.get(key, ""))
     for key in LIST_SECTIONS + ["alternatives"]:
-        val = sections.get(key)
-        body[key] = list(val) if val else list(old.get(key, []))
+        # A list that is passed replaces the old one (an empty list clears it); an omitted one carries over.
+        body[key] = list(sections[key] or []) if key in sections else list(old.get(key, []))
     if not prev and not (body["problem"] and body["affected_users"]):
         raise ValueError("The first PRD version needs the problem and the affected users. Establish those first.")
 
@@ -420,7 +420,9 @@ def decide_approval(db: Session, appr: Approval, user: User, *, approve: bool, r
         case.stage = before if before and before != "awaiting_approval" else "product"
 
     verb = "approved" if approve else "sent back"
-    actions.post_message(db, case, f"{user.name} {verb} {appr.title[0].lower() + appr.title[1:]}.",
+    what = (f"PRD v{(appr.details or {}).get('version')}" if appr.kind == "prd"
+            else f"the request to run {(appr.details or {}).get('tool', appr.kind)}")
+    actions.post_message(db, case, f"{user.name} {verb} {what}.",
                          author_type="system", meta={
                              "kind": "approval_decided", "approval_id": appr.id, "approval_kind": appr.kind,
                              "decision": appr.status, "reason": appr.reason, "actor_name": user.name,

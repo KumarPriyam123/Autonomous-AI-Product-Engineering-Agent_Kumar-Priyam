@@ -2,6 +2,22 @@
 
 Approaches considered, rejected and implemented, with the reasoning. Newest first within each phase.
 
+## Phase 4: product requirement management
+
+| # | Decision | Chosen | Rejected, and why |
+| --- | --- | --- | --- |
+| 39 | Source of requirements | PRD requirements are rebuilt from the `decisions` table on every version; the model writes the narrative sections only | Letting the model write the requirement list: it could add or drop an agreed item without anyone noticing |
+| 40 | Who can agree | A decision is `agreed` only when the case requester, a PM or an approver said so in a message the agent cites (`source_message_id`); anything else stays `proposed` | Trusting the model's status: "never invent requirements" would be a prompt wish, not a rule |
+| 41 | Contradictions | `propose_decision` refuses a statement that differs from an agreed decision on the same topic; the agent must call `raise_conflict`, which keeps the agreed decision active, records the new input as a proposal and notifies PM, approver and both sides | Updating the decision (last writer wins) or asking the model to "be careful": Scenario 4 is exactly the silent overwrite |
+| 42 | Resolving conflicts | Only people (`conflict.resolve`: PM, approver, admin), through the API: keep the agreed decision, accept the new input, or write a combined one. Losing decisions become `superseded` / `rejected`, never deleted; the agent is woken to update the PRD | An agent tool to resolve: the agent would be judging between its own stakeholders |
+| 43 | Topic matching | Contradiction detection by exact topic key; the agent sees every agreed topic in its context and picks the key | Semantic matching in code: fuzzy and hard to explain; a wrong topic is visible in the decision log and the PM can fix it |
+| 44 | PRD versions | New row per version; an approved version stays `approved` (the signed record) even when a newer draft exists; a draft replaced by another draft becomes `superseded`; omitted sections carry over, an explicit empty list clears one | Editing one PRD in place: no diff, no record of what was signed |
+| 45 | Approval gate | `request_approval` is refused while conflicts are open or without agreed requirements, a success metric and acceptance criteria; approving with open conflicts is refused too; a new version expires a pending approval | Approving whatever the model sends: an approver could sign a PRD that silently includes an unresolved disagreement |
+| 46 | Tickets | Only from an approved PRD with no open conflict and no unapproved change to the agreed requirements; dependencies by ticket key | Tickets straight from the conversation: work would start on undecided requirements |
+| 47 | Approval decisions | Only the requested role (or admin) decides; the case returns to the stage it left; the agent is woken with trigger `approval`. Policy-gated tool calls (`needs_approval`) now resume: one approved approval allows exactly one call of that tool | Any approver for anything: weakens the separation of duties the RBAC table encodes |
+| 48 | Scenario 4 seed | CR-1004 is seeded on first start: approved PRD v1 (daily CSV, agreed with Rahul, approved by Meera), two tickets, Priya as stakeholder; new cases number from the highest key | Seeding only in the demo replay: a reviewer with a real key could not try Scenario 4 live |
+| 49 | Multiple stakeholders | Participants can post on a case; the transcript labels every message with author, role and team, and the agent addresses the person who wrote | Separate cases per stakeholder: the conflict would never be visible in one place |
+
 ## Phase 3: bug investigation and resolution
 
 | # | Decision | Chosen | Rejected, and why |

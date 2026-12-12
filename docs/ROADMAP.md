@@ -16,8 +16,8 @@ Each phase is built in its own session and ends with a pull request into `main`.
 | 1 | Foundation: data model, auth/RBAC, audit chain, LLM layer, policy engine, tool registry, sandbox, UI shell | done |
 | 2 | Agent core: orchestrator loop, context builder, intake and requirement gathering, classification with history | done |
 | 3 | Bug investigation and resolution: investigation tools, hypotheses, knowledge search, test runner, PRs, escalation | done |
-| 4 | Product requirement management: PRD, decisions, conflicts, approvals, tickets | next |
-| 5 | Ownership and learning: follow-ups, ticket tracking, validation and reopen, feedback to lessons, insights | |
+| 4 | Product requirement management: PRD, decisions, conflicts, approvals, tickets | done |
+| 5 | Ownership and learning: follow-ups, ticket tracking, validation and reopen, feedback to lessons, insights | next |
 | 6 | UI completion and polish across every screen | |
 | 7 | Evaluation framework, Azure deployment, final docs and demo script | |
 
@@ -81,7 +81,17 @@ Brief:
   bug -> config with reasons; no code change.
 - UI: evidence cards, hypothesis board, fix attempts with diff and test output, PR link.
 
-## Phase 4: product requirement management (Scenarios 2, 4)
+## Phase 4: product requirement management (Scenarios 2, 4) (done)
+
+Built as briefed. Notes for later phases: the rules live in `agent/product.py` (shared by tools and API);
+`decide_approval` restores the stage the case left and wakes the agent with trigger `approval`, and
+`resolve_conflict` wakes it with `conflict_resolved` (Phase 5 follow-ups can chase pending `approvals` and open
+`conflicts`). Tickets have `prd_id` and `depends_on` (ticket ids) but no status changes yet (Phase 5
+`update_ticket`). CR-1004 is seeded on first start (`demo/product_seed.py`); `python -m app.demo.replay
+productivity conflict` replays Scenarios 2 and 4. The approvals inbox is `/approvals`; the case page has a Product view.
+
+Brief:
+
 
 - PM-mode prompt: problem, affected users, current workaround, impact in numbers, success metric before solutions;
   always propose at least one alternative; never invent requirements (unsupported items stay "proposed").

@@ -107,12 +107,14 @@ class UpdatePrdArgs(BaseModel):
 
 @tool("update_prd", """
 Write a new PRD version. Requirements, proposed items and open conflicts are rebuilt from the decision table (you
-cannot write requirements directly: agree them with propose_decision first). Narrative sections you leave empty are
-carried over from the previous version. Earlier versions are kept for comparison.
+cannot write requirements directly: agree them with propose_decision first). Sections you omit are carried over from
+the previous version; pass an empty list to clear one (e.g. open_questions once answered). Earlier versions are kept for comparison.
 """, "product", UpdatePrdArgs)
 def update_prd(ctx: ToolContext, a: UpdatePrdArgs) -> dict:
-    sections = a.model_dump(exclude={"change_summary", "title"})
-    sections["alternatives"] = [x.model_dump() for x in a.alternatives]
+    # Only what the model actually passed: omitted sections carry over, an explicit [] clears a list.
+    sections = a.model_dump(include=a.model_fields_set - {"change_summary", "title"})
+    if "alternatives" in sections:
+        sections["alternatives"] = [x.model_dump() for x in a.alternatives]
     row = _guard(product.build_prd_version, ctx.db, ctx.case, title=a.title, sections=sections,
                  change_summary=a.change_summary, emit=ctx.emit)
     body = row.body
