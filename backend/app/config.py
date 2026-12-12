@@ -1,0 +1,70 @@
+"""Application settings, read from environment variables (and an optional .env file).
+
+Every tunable that a reviewer might want to change during a live session lives here
+or in ``agent/policy.yaml`` so nothing needs a code change.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = BACKEND_DIR.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(REPO_ROOT / ".env", BACKEND_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: str = "dev"
+    app_name: str = "CredResolve"
+    jwt_secret: str = "dev-only-secret-change-me-please-32b+"
+    jwt_ttl_minutes: int = 60 * 12
+    database_url: str = f"sqlite:///{(REPO_ROOT / 'data' / 'runtime' / 'credresolve.db').as_posix()}"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # LLM
+    llm_provider: str = "gemini"  # "gemini" | "fake"
+    gemini_api_key: str = ""
+    llm_model_agent: str = "gemini-4-hydrogen"
+    llm_model_strong: str = "gemini-4-neon"
+    llm_model_cheap: str = "gemini-3.5-flash-lite"
+    llm_timeout_s: float = 90.0
+    llm_max_retries: int = 3
+
+    # Budgets
+    max_steps_per_run: int = 12
+    max_cost_usd_per_case: float = 1.50
+
+    # Sandbox + GitHub
+    sandbox_dir: Path = REPO_ROOT / "sandbox" / "collectx"
+    github_token: str = ""
+    github_repo: str = "KumarPriyam123/Autonomous-AI-Product-Engineering-Agent_Kumar-Priyam"
+    github_base_branch: str = "main"
+
+    # Frontend build served by the API in production
+    frontend_dist: Path = REPO_ROOT / "frontend" / "dist"
+
+    # Seed demo data on startup when the DB is empty
+    seed_on_startup: bool = True
+
+    policy_file: Path = Field(default=BACKEND_DIR / "app" / "agent" / "policy.yaml")
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def llm_enabled(self) -> bool:
+        return self.llm_provider == "fake" or bool(self.gemini_api_key)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

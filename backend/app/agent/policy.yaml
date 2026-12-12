@@ -1,0 +1,108 @@
+# Agent policy: "the LLM proposes, the policy disposes".
+#
+# This file is the single place that says what the agent may do. It is plain YAML
+# so a rule can be changed during a live review without touching code; the engine
+# reloads it when the file changes.
+
+version: 1
+
+# Tools the agent can never call, whatever the model asks. There are no
+# production-write tools in the registry at all; this list is a second fence.
+forbidden_tools:
+  - write_production_db
+  - deploy_production
+  - run_shell
+  - merge_pr
+
+# Budgets per agent run / per case. Hitting one always escalates, never silently stops.
+budgets:
+  max_steps_per_run: 12
+  max_calls_per_tool_per_run: 6
+  max_fix_attempts: 3
+  max_questions_per_turn: 2
+  max_cost_usd_per_case: 1.50
+
+# Stages guide the agent; they do not lock it in. Each stage lists the tools the
+# model is offered. Tools under "always" are offered in every stage (so the agent
+# can always ask, reclassify, record facts or escalate).
+stages:
+  always:
+    - ask_user
+    - record_fact
+    - set_classification
+    - search_knowledge
+    - update_summary
+    - escalate
+    - notify
+  intake:
+    - find_similar_cases
+    - get_business_rule
+    - get_config
+  investigating:
+    - add_hypothesis
+    - update_hypothesis
+    - query_logs
+    - query_db_readonly
+    - call_api_readonly
+    - search_code
+    - read_file
+    - get_config
+    - get_config_history
+    - get_business_rule
+    - find_similar_cases
+  fixing:
+    - add_hypothesis
+    - update_hypothesis
+    - read_file
+    - search_code
+    - propose_fix
+    - run_tests
+    - open_pr
+  product:
+    - update_prd
+    - propose_decision
+    - raise_conflict
+    - request_approval
+    - create_ticket
+    - get_business_rule
+    - query_db_readonly
+    - find_similar_cases
+  awaiting_approval:
+    - request_approval
+    - schedule_followup
+  tracking:
+    - create_ticket
+    - update_ticket
+    - schedule_followup
+    - request_approval
+  validating:
+    - schedule_followup
+    - close_case
+    - reopen_case
+  escalated:
+    - schedule_followup
+  resolved:
+    - reopen_case
+    - close_case
+
+# Per-tool rules.
+#   approval: none | required   -> "required" pauses the case and creates an approval
+#   approver_role: which role decides
+#   roles_any: the acting user (case requester) must hold one of these roles,
+#              otherwise the agent may not use the tool on their behalf
+tools:
+  open_pr:
+    approval: none          # a PR is itself a human review gate; merging is never automatic
+  apply_config_change:
+    approval: required
+    approver_role: engineer
+  request_compliance_exception:
+    approval: required
+    approver_role: compliance
+  close_case:
+    approval: none
+  create_ticket:
+    approval: none
+  query_db_readonly:
+    max_rows: 200
+    masked_columns: [phone, customer_name, email, pan]

@@ -1,0 +1,32 @@
+# Local and single-VM deployment.
+#   docker compose up --build                 -> SQLite, everything in one container
+#   docker compose --profile postgres up       -> with PostgreSQL (set DATABASE_URL accordingly)
+services:
+  app:
+    build: .
+    image: credresolve:latest
+    ports: ["8000:8000"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/runtime/credresolve.db}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000}
+    volumes:
+      - appdata:/app/data/runtime
+    restart: unless-stopped
+
+  postgres:
+    profiles: ["postgres"]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: credresolve
+      POSTGRES_PASSWORD: credresolve
+      POSTGRES_DB: credresolve
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  appdata:
+  pgdata:

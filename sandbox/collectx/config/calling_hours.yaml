@@ -1,0 +1,7 @@
+# Dialer calling window. Owner: Compliance. Do not change without Compliance approval.
+# Source: RBI recovery-agent circular (12 Aug 2022): no calls before 08:00 or after 19:00.
+timezone: Asia/Kolkata
+start: "08:00"
+end: "19:00"
+block_sundays: false
+exceptions_require: compliance_approval
