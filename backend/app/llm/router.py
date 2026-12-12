@@ -35,6 +35,7 @@ FREE_PREFIXES = ("nim:",)  # NVIDIA's hosted trial endpoints don't bill per toke
 
 
 MAX_RATE_WAITS = 6
+FAILING_SKIP_S = 120.0  # how long a model that keeps failing (not out of quota) is skipped
 MAX_RATE_WAIT_S = 65.0
 
 
@@ -216,6 +217,11 @@ class LLMRouter:
                 attempt += 1
                 if attempt < s.llm_max_retries:
                     time.sleep(min(8.0, (2 ** attempt) + random.random()))
+        if attempt >= s.llm_max_retries:
+            # still failing after every retry (overloaded, 5xx, timeouts): rest this model briefly and let the chain
+            # try the next one instead of failing the whole run
+            raise _QuotaExhausted(FAILING_SKIP_S, f"failed after {attempt} attempts: {_short(last_exc)}",
+                                  "Model failing") from last_exc
         raise LLMError(f"LLM call failed after {max(1, attempt)} attempts: {_short(last_exc)}") from last_exc
 
     def generate_json(self, *, tier: Tier = "cheap", system: str, prompt: str,

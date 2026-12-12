@@ -111,3 +111,22 @@ def test_breakers_are_per_provider(chains):
     for _ in range(3):  # trip the default provider's breaker; NIM must keep serving
         r._exhausted_until.clear()
         assert r.generate(tier="agent", system="s", turns=[Turn(role="user", text="hi")]).model == "nim:vendor/big"
+
+
+def test_overloaded_model_falls_through_to_the_next_one(chains):
+    """NIM's shared endpoints answer 503 "Overloaded" for minutes at a time (seen live on Kimi K3.1 Pro): after its
+    retries the router must try the next model rather than fail the run."""
+    class Overloaded(Stub):
+        def generate(self, *, model, **kw):
+            if model == "vendor/big":
+                self.calls.append(model)
+                raise ProviderHTTPError(503, '{"type":"Overloaded"}')
+            return super().generate(model=model, **kw)
+
+    gemini, nim = Stub(fail={"agent-1"}), Overloaded()
+    r = R.LLMRouter(gemini, {"nim": nim})
+    resp = r.generate(tier="agent", system="s", turns=[Turn(role="user", text="hi")])
+    assert resp.model == "nim:vendor/small"
+    assert nim.calls.count("vendor/big") == R.get_settings().llm_max_retries
+    assert "nim:vendor/big" in r.available()  # rested briefly, not for hours
+    assert r.available()["nim:vendor/big"] <= R.FAILING_SKIP_S

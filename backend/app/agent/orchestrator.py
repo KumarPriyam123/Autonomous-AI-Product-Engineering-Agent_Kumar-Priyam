@@ -127,8 +127,10 @@ class Loop:
         return cost
 
     # ---------------------------------------------------------------- escalation
-    def force_escalate(self, st: RunState, reason: str, detail: str, to_role: str | None = None) -> None:
-        """Escalation decided by code (budget, outage, repeated malformed output)."""
+    def force_escalate(self, st: RunState, reason: str, detail: str, to_role: str | None = None,
+                       technical: str = "") -> None:
+        """Escalation decided by code (budget, outage, repeated malformed output). ``detail`` is shown to the
+        requester; ``technical`` (raw provider errors) goes only to the activity log."""
         to_role = to_role or ("pm" if self.case.stage == "product" else "engineer")
         if self.case.stage == "escalated":
             actions.post_message(self.db, self.case,
@@ -146,7 +148,7 @@ class Loop:
             )
         st.stop_reason = st.stop_reason or reason.replace(" ", "_")
         self.step(st, kind="policy", tool_name="escalate", result_status="escalated", reasoning=reason,
-                  result_preview=detail)
+                  result_preview=f"{detail} {technical}".strip())
 
     # ---------------------------------------------------------------- tool calls
     def _granted_approval(self, name: str) -> Approval | None:
@@ -253,7 +255,8 @@ class Loop:
                                            max_output_tokens=budget)
                 except LLMError as exc:
                     self.force_escalate(st, "AI model unavailable",
-                                        f"the AI model failed repeatedly ({exc}).", "admin")
+                                        "none of the AI models I can use answered, even after retries.", "admin",
+                                        technical=str(exc))
                     return
 
             cost = self.charge(resp)
