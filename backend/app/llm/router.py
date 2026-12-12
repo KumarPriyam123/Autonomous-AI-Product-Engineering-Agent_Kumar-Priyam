@@ -30,6 +30,53 @@ PRICES: dict[str, tuple[float, float]] = {
 DEFAULT_PRICE = (1.50, 7.50)
 
 
+MAX_RATE_WAITS = 6
+MAX_RATE_WAIT_S = 65.0
+
+
+class _QuotaExhausted(Exception):
+    def __init__(self, retry_s: float | None, msg: str):
+        super().__init__(msg)
+        self.retry_s = retry_s
+
+
+def _short(exc: Exception | None) -> str:
+    return str(exc)[:300] if exc else ""
+
+
+def classify_error(exc: Exception) -> tuple[str, float | None]:
+    """Sort a provider error into ``quota_exhausted`` (daily/no quota: fall back), ``rate_limited`` (per-minute:
+    wait and retry), ``fatal`` (4xx: don't retry) or ``transient`` (5xx, network: retry with backoff).
+    Reads google-genai's ``APIError`` by duck typing so other providers and fakes still work."""
+    code = getattr(exc, "code", None)
+    if not isinstance(code, int):
+        return "transient", None
+    if code == 429:
+        retry_s: float | None = None
+        quota_ids: list[str] = []
+        details = getattr(exc, "details", None)
+        err = details.get("error", {}) if isinstance(details, dict) else {}
+        for d in err.get("details", []) or []:
+            if not isinstance(d, dict):
+                continue
+            delay = d.get("retryDelay")
+            if isinstance(delay, str) and delay.endswith("s"):
+                try:
+                    retry_s = float(delay[:-1])
+                except ValueError:
+                    pass
+            quota_ids += [v.get("quotaId", "") for v in d.get("violations", []) or [] if isinstance(v, dict)]
+        daily = any("PerDay" in q for q in quota_ids)
+        if daily or (retry_s is not None and retry_s > MAX_RATE_WAIT_S):
+            return "quota_exhausted", retry_s
+        return "rate_limited", retry_s
+    if code in (408, 409):
+        return "transient", None
+    if 400 <= code < 500:
+        return "fatal", None
+    return "transient", None
+
+
 def cost_usd(model: str, tokens_in: int, tokens_out: int) -> float:
     pin, pout = PRICES.get(model, DEFAULT_PRICE)
     return round(tokens_in / 1e6 * pin + tokens_out / 1e6 * pout, 6)
@@ -64,6 +111,7 @@ class LLMRouter:
         self.provider = provider
         self._breaker = _Breaker()
         self._lock = threading.Lock()
+        self._exhausted_until: dict[str, float] = {}  # model -> monotonic time its quota should be back
 
     def model_for(self, tier: Tier) -> str:
         s = get_settings()
@@ -72,29 +120,66 @@ class LLMRouter:
     def generate(self, *, tier: Tier = "agent", system: str, turns: list[Turn],
                  tools: list[ToolSpec] | None = None, response_schema: dict[str, Any] | None = None,
                  temperature: float = 0.2, max_output_tokens: int = 4096) -> LLMResponse:
+        """Call the tier's model. When that model's quota is used up (free tier daily limit, or a model the key
+        has no quota for), fall back to the next cheaper tier instead of failing the whole run."""
+        chain = self._chain(tier)
+        last: LLMError | None = None
+        for model in chain:
+            if self._exhausted_until.get(model, 0) > time.monotonic():
+                continue
+            try:
+                return self._generate_on(model, system=system, turns=turns, tools=tools,
+                                         response_schema=response_schema, temperature=temperature,
+                                         max_output_tokens=max_output_tokens)
+            except _QuotaExhausted as exc:
+                with self._lock:
+                    self._exhausted_until[model] = time.monotonic() + min(exc.retry_s or 3600.0, 6 * 3600.0)
+                last = LLMError(f"Quota used up for {model}: {exc}")
+        raise last or LLMError(f"No model with quota left for tier {tier} (tried {', '.join(chain)})")
+
+    def _chain(self, tier: Tier) -> list[str]:
+        order: list[Tier] = ["strong", "agent", "cheap"]
+        first = self.model_for(tier)
+        if not get_settings().llm_quota_fallback:
+            return [first]
+        out = [first]
+        for t in order[order.index(tier) + 1:]:
+            m = self.model_for(t)
+            if m not in out:
+                out.append(m)
+        return out
+
+    def _generate_on(self, model: str, **kw: Any) -> LLMResponse:
         s = get_settings()
-        model = self.model_for(tier)
         with self._lock:
             if not self._breaker.allow():
                 raise LLMError("LLM circuit breaker is open after repeated failures; try again shortly")
         last_exc: Exception | None = None
-        for attempt in range(s.llm_max_retries):
+        attempt = rate_waits = 0
+        while attempt < s.llm_max_retries:
             try:
-                resp = self.provider.generate(
-                    model=model, system=system, turns=turns, tools=tools,
-                    response_schema=response_schema, temperature=temperature,
-                    max_output_tokens=max_output_tokens,
-                )
+                resp = self.provider.generate(model=model, **kw)
                 with self._lock:
                     self._breaker.success()
                 return resp
             except Exception as exc:  # network, 429, 5xx...
                 last_exc = exc
+                kind, retry_s = classify_error(exc)
+                if kind == "quota_exhausted":
+                    raise _QuotaExhausted(retry_s, _short(exc)) from exc
+                if kind == "rate_limited" and rate_waits < MAX_RATE_WAITS:
+                    # per-minute limit: wait as long as the API asks, without burning a retry or the breaker
+                    rate_waits += 1
+                    time.sleep(min(MAX_RATE_WAIT_S, (retry_s or 10.0) + random.random()))
+                    continue
                 with self._lock:
                     self._breaker.failure()
-                if attempt < s.llm_max_retries - 1:
+                if kind == "fatal":  # bad request: retrying the same call cannot help
+                    break
+                attempt += 1
+                if attempt < s.llm_max_retries:
                     time.sleep(min(8.0, (2 ** attempt) + random.random()))
-        raise LLMError(f"LLM call failed after {s.llm_max_retries} attempts: {last_exc}") from last_exc
+        raise LLMError(f"LLM call failed after {max(1, attempt)} attempts: {_short(last_exc)}") from last_exc
 
     def generate_json(self, *, tier: Tier = "cheap", system: str, prompt: str,
                       schema: dict[str, Any]) -> tuple[dict[str, Any], LLMResponse]:

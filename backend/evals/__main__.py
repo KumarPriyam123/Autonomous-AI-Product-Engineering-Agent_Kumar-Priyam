@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--run-id", type=int, default=None, help="existing eval_runs row to fill (used by the API)")
     r.add_argument("--workdir", default=None, help="where the throwaway eval database lives")
     r.add_argument("--no-judge", action="store_true", help="skip the LLM judge in live mode")
+    r.add_argument("--json", default=None, help="also write the full run (results, transcripts) to this JSON file")
     r.add_argument("--strict", action="store_true", help="exit 1 when any scenario fails (CI regression gate)")
     sub.add_parser("list", help="list scenarios")
     args = p.parse_args(argv)
@@ -86,6 +87,10 @@ def main(argv: list[str] | None = None) -> int:
         store.finish(run_id, summary)
     payload = {"label": label, "config": config, "summary": summary, "started_at": started.isoformat(),
                "finished_at": datetime.now(UTC).isoformat(), "results": [r.to_dict() for r in results]}
+    if args.json:
+        import json
+
+        Path(args.json).write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
     if args.report:
         report.write(payload, scenarios)
         print(f"Wrote {report.REPORT_MD} and evals/results/latest.json")

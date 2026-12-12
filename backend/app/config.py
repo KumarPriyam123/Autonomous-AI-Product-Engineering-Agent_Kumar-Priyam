@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     knowledge_embeddings: bool = False
     llm_timeout_s: float = 90.0
     llm_max_retries: int = 3
+    llm_max_output_tokens: int = 16384  # agent loop, per call (includes thinking tokens)
+    llm_quota_fallback: bool = True  # quota used up on a tier's model -> use the next cheaper tier's model
 
     # Budgets
     max_steps_per_run: int = 24

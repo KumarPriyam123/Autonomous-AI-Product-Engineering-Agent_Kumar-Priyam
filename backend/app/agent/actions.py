@@ -104,7 +104,9 @@ def classify(db: Session, case: Case, *, label: str, confidence: float, rational
     if case.stage in RECLASSIFIABLE_STAGES:
         case.stage = next_stage or NEXT_STAGE.get(label, case.stage)
 
-    if prev:
+    if prev and prev.label == label:
+        head = f"Classification **{label}** confirmed (v{row.version})"
+    elif prev:
         head = f"Reclassified from **{prev.label}** to **{label}**"
     else:
         head = f"Classified as **{label}**"
