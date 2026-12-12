@@ -41,7 +41,12 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 90.0
     llm_max_retries: int = 3
     llm_max_output_tokens: int = 16384  # agent loop, per call (includes thinking tokens)
-    llm_quota_fallback: bool = True  # quota used up on a tier's model -> use the next cheaper tier's model
+    # Fallback chains: when a model's quota is used up or the model is unavailable (404), the router tries the next
+    # model in the tier's chain, then the chains of cheaper tiers. Comma-separated; empty = no extra models.
+    llm_fallback_enabled: bool = True
+    llm_fallback_agent: str = "gemini-3.8-flash,gemini-3.5-flash,gemini-3-flash-preview"
+    llm_fallback_strong: str = "gemini-4-carbon,gemini-2.5-flash"
+    llm_fallback_cheap: str = "gemini-3.1-flash-lite,gemini-flash-lite-latest"
 
     # Budgets
     max_steps_per_run: int = 24

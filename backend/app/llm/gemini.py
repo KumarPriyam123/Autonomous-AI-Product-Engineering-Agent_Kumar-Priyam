@@ -22,7 +22,8 @@ class GeminiProvider:
             raise ValueError("GEMINI_API_KEY is not set")
         self._client = genai.Client(
             api_key=api_key,
-            http_options=types.HttpOptions(timeout=int(timeout_s * 1000)),
+            # v1beta: preview models and "-latest" aliases (used in the fallback chains) are not served on v1
+            http_options=types.HttpOptions(timeout=int(timeout_s * 1000), api_version="v1beta"),
         )
 
     # ------------------------------------------------------------------ helpers

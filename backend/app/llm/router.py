@@ -7,6 +7,7 @@ to the cheap model, the agent loop to the default model, and only hard reasoning
 from __future__ import annotations
 
 import json
+import logging
 import random
 import threading
 import time
@@ -17,6 +18,8 @@ from typing import Any, Literal
 
 from ..config import get_settings
 from .base import LLMError, LLMProvider, LLMResponse, ToolSpec, Turn
+
+log = logging.getLogger("credresolve.llm")
 
 Tier = Literal["cheap", "agent", "strong"]
 
@@ -35,9 +38,12 @@ MAX_RATE_WAIT_S = 65.0
 
 
 class _QuotaExhausted(Exception):
-    def __init__(self, retry_s: float | None, msg: str):
+    """The model can't serve calls for a while (quota gone, or the model doesn't exist for this key)."""
+
+    def __init__(self, retry_s: float | None, msg: str, kind: str = "Quota used up"):
         super().__init__(msg)
         self.retry_s = retry_s
+        self.kind = kind
 
 
 def _short(exc: Exception | None) -> str:
@@ -45,7 +51,7 @@ def _short(exc: Exception | None) -> str:
 
 
 def classify_error(exc: Exception) -> tuple[str, float | None]:
-    """Sort a provider error into ``quota_exhausted`` (daily/no quota: fall back), ``rate_limited`` (per-minute:
+    """Sort a provider error into ``quota_exhausted`` (daily/no quota: fall back), ``unavailable`` (404: fall back), ``rate_limited`` (per-minute:
     wait and retry), ``fatal`` (4xx: don't retry) or ``transient`` (5xx, network: retry with backoff).
     Reads google-genai's ``APIError`` by duck typing so other providers and fakes still work."""
     code = getattr(exc, "code", None)
@@ -72,6 +78,8 @@ def classify_error(exc: Exception) -> tuple[str, float | None]:
         return "rate_limited", retry_s
     if code in (408, 409):
         return "transient", None
+    if code == 404:  # model retired, renamed or not offered to this key: skip it for a while
+        return "unavailable", 6 * 3600.0
     if 400 <= code < 500:
         return "fatal", None
     return "transient", None
@@ -122,7 +130,7 @@ class LLMRouter:
                  temperature: float = 0.2, max_output_tokens: int = 4096) -> LLMResponse:
         """Call the tier's model. When that model's quota is used up (free tier daily limit, or a model the key
         has no quota for), fall back to the next cheaper tier instead of failing the whole run."""
-        chain = self._chain(tier)
+        chain = self.chain_for(tier)
         last: LLMError | None = None
         for model in chain:
             if self._exhausted_until.get(model, 0) > time.monotonic():
@@ -134,20 +142,29 @@ class LLMRouter:
             except _QuotaExhausted as exc:
                 with self._lock:
                     self._exhausted_until[model] = time.monotonic() + min(exc.retry_s or 3600.0, 6 * 3600.0)
-                last = LLMError(f"Quota used up for {model}: {exc}")
-        raise last or LLMError(f"No model with quota left for tier {tier} (tried {', '.join(chain)})")
+                log.warning("LLM model %s skipped (%s); trying the next in the %s chain", model, exc.kind, tier)
+                last = LLMError(f"{exc.kind} for {model}: {exc}")
+        raise LLMError(f"No model with quota left for tier {tier} (tried {', '.join(chain)})"
+                       + (f"; last: {last}" if last else ""))
 
-    def _chain(self, tier: Tier) -> list[str]:
+    def chain_for(self, tier: Tier) -> list[str]:
+        """Models to try for a tier, in order: the tier's model, its fallbacks, then cheaper tiers' chains."""
+        s = get_settings()
+        if not s.llm_fallback_enabled:
+            return [self.model_for(tier)]
+        extra = {"strong": s.llm_fallback_strong, "agent": s.llm_fallback_agent, "cheap": s.llm_fallback_cheap}
         order: list[Tier] = ["strong", "agent", "cheap"]
-        first = self.model_for(tier)
-        if not get_settings().llm_quota_fallback:
-            return [first]
-        out = [first]
-        for t in order[order.index(tier) + 1:]:
-            m = self.model_for(t)
-            if m not in out:
-                out.append(m)
+        out: list[str] = []
+        for t in order[order.index(tier):]:
+            for m in [self.model_for(t), *(x.strip() for x in extra[t].split(","))]:
+                if m and m not in out:
+                    out.append(m)
         return out
+
+    def available(self) -> dict[str, float]:
+        """Models currently skipped, with seconds until they are tried again (for the admin screen and logs)."""
+        now = time.monotonic()
+        return {m: round(t - now) for m, t in self._exhausted_until.items() if t > now}
 
     def _generate_on(self, model: str, **kw: Any) -> LLMResponse:
         s = get_settings()
@@ -165,8 +182,9 @@ class LLMRouter:
             except Exception as exc:  # network, 429, 5xx...
                 last_exc = exc
                 kind, retry_s = classify_error(exc)
-                if kind == "quota_exhausted":
-                    raise _QuotaExhausted(retry_s, _short(exc)) from exc
+                if kind in ("quota_exhausted", "unavailable"):
+                    raise _QuotaExhausted(retry_s, _short(exc), "Quota used up" if kind == "quota_exhausted"
+                                          else "Model unavailable") from exc
                 if kind == "rate_limited" and rate_waits < MAX_RATE_WAITS:
                     # per-minute limit: wait as long as the API asks, without burning a retry or the breaker
                     rate_waits += 1
