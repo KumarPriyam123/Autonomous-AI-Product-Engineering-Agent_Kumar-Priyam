@@ -1,0 +1,65 @@
+name: Deploy to Azure
+
+# Builds the image in Azure Container Registry and rolls the container app to it.
+# The infrastructure is created once with deploy/azure/deploy.sh; this job only ships new code.
+#
+# One-time setup (docs/DEPLOY_AZURE.md, "Continuous deployment"):
+#   secrets: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID  (OIDC federated credential, no password)
+#   variables: AZURE_RESOURCE_GROUP, AZURE_ACR_NAME, AZURE_CONTAINERAPP_NAME
+# Until the variables exist the job is skipped, so forks and fresh clones stay green.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      vars.AZURE_CONTAINERAPP_NAME != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build image in ACR
+        run: |
+          TAG="${GITHUB_SHA::7}"
+          [ -n "${{ github.event.workflow_run.head_sha }}" ] && TAG="$(echo '${{ github.event.workflow_run.head_sha }}' | cut -c1-7)"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          az acr build -r "${{ vars.AZURE_ACR_NAME }}" -t "credresolve:$TAG" -t credresolve:latest . -o none
+
+      - name: Roll the container app
+        run: |
+          SERVER=$(az acr show -n "${{ vars.AZURE_ACR_NAME }}" --query loginServer -o tsv)
+          az containerapp update -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n "${{ vars.AZURE_CONTAINERAPP_NAME }}" \
+            --image "$SERVER/credresolve:$TAG" -o none
+
+      - name: Smoke test
+        run: |
+          FQDN=$(az containerapp show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n "${{ vars.AZURE_CONTAINERAPP_NAME }}" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          for i in $(seq 1 30); do
+            if curl -fsS "https://$FQDN/api/health"; then echo; echo "Live: https://$FQDN"; exit 0; fi
+            sleep 10
+          done
+          echo "Health check failed"; exit 1
