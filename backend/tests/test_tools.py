@@ -32,3 +32,27 @@ def test_injected_fault():
 def test_ok():
     out = registry.execute(None, "echo_test", {"text": "hi"})
     assert out.ok and out.data == {"echo": "hi"}
+
+
+def test_tool_schemas_keep_fields_named_title():
+    """Gemini rejects a schema whose 'required' names a property that is missing ("title" was once stripped as if it
+    were the JSON-Schema keyword)."""
+    from app.agent.tools import registry
+
+    def check(name, node):
+        if isinstance(node, dict):
+            props = node.get("properties", {})
+            for r in node.get("required", []):
+                assert r in props, f"{name}: required '{r}' missing from properties"
+            for v in props.values():
+                check(name, v)
+            for k in ("items",):
+                if k in node:
+                    check(name, node[k])
+            for v in node.get("anyOf", []):
+                check(name, v)
+
+    specs = {n: t.spec().parameters for n, t in registry.all_tools().items()}
+    assert any("title" in p.get("properties", {}) for p in specs.values())
+    for n, p in specs.items():
+        check(n, p)

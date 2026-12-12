@@ -179,14 +179,16 @@ def _portable(node: Any, in_properties: bool = False) -> Any:
 def _inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
     defs = schema.pop("$defs", {})
 
-    def walk(node: Any) -> Any:
+    def walk(node: Any, in_properties: bool = False) -> Any:
         if isinstance(node, dict):
+            if in_properties:  # keys are property names (a field may be called "title"), not keywords
+                return {k: walk(v) for k, v in node.items()}
             if "$ref" in node and node["$ref"].startswith("#/$defs/"):
                 target = defs.get(node["$ref"].split("/")[-1], {})
                 merged = {**walk(target), **{k: v for k, v in node.items() if k != "$ref"}}
                 merged.pop("title", None)
                 return merged
-            return {k: walk(v) for k, v in node.items() if k != "title"}
+            return {k: walk(v, in_properties=(k == "properties")) for k, v in node.items() if k != "title"}
         if isinstance(node, list):
             return [walk(x) for x in node]
         return node

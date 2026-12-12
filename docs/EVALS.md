@@ -95,5 +95,11 @@ committed [EVAL_RESULTS.md](EVAL_RESULTS.md) says which mode produced it.
 
 A full live run makes roughly 25 × (8-20 agent calls + 1-4 simulator calls + 1 judge call). With the default models
 expect well under a dollar of agent spend per scenario (the per-case budget is $1.50) and a few cents of simulator
-and judge calls; the summary reports both (`avg_cost_usd`, `eval_cost_usd`). On the free tier, run a few scenarios
-at a time with `--only` to stay under the rate limit.
+and judge calls; the summary reports both (`avg_cost_usd`, `eval_cost_usd`), priced at paid-tier rates.
+
+On the free tier: one full suite made about 410 agent calls, which used up the day's `gemini-4-hydrogen` quota, and
+the free tier has no `gemini-4-neon` quota, so the judge falls back to the next tier (the report names the model that
+actually judged). Each tier has a fallback chain (`LLM_FALLBACK_*` in `.env.example`), so when one model's daily quota
+runs out the run moves to the next model instead of escalating; `/api/platform` shows the chains and which models are
+skipped right now. Per-minute limits are absorbed by the router (it waits for the API's `retryDelay`). Use `--only` to
+re-run just the scenarios you changed, and `--json run.json` to keep full transcripts of a run for debugging.

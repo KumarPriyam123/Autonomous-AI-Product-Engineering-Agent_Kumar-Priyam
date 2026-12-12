@@ -141,8 +141,8 @@ Status: built. `backend/evals/` with 25 scenarios (5 mandatory, 12 variants incl
 live mode with a simulated requester and an LLM judge, scripted mode for CI, results on `/evals` and in
 `docs/EVAL_RESULTS.md`. Azure: `deploy/azure/main.bicep` + `deploy.sh` (Container Apps, PostgreSQL Flexible Server,
 Key Vault, ACR) and an OIDC GitHub Actions deploy job; guide in `docs/DEPLOY_AZURE.md`. Docs: demo script, live
-session playbook, eval method, final architecture, decisions 72-85 and limitations. Still to do with the key and a
-subscription: the first live eval run and the first deploy (see LIMITATIONS).
+session playbook, eval method, final architecture, decisions 72-85 and limitations. First live eval run done
+(12 Dec, 16 / 25, fixes in decisions 86-90); still to do: the first Azure deploy (see LIMITATIONS).
 
 
 - Eval framework (`backend/evals/`): ~25 YAML scenarios (5 mandatory + variants + unseen-style), simulated requester

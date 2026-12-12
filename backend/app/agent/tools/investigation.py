@@ -307,6 +307,11 @@ def update_hypothesis(ctx: ToolContext, a: UpdateHypothesisArgs) -> dict:
 
 
 # --------------------------------------------------------------------------- conclusion
+# Evidence that shows what the system actually does (as opposed to what a document says it should do)
+SYSTEM_EVIDENCE_TOOLS = {"get_config", "get_config_history", "query_logs", "query_db_readonly", "call_api_readonly",
+                         "read_file", "search_code"}
+
+
 class ConcludeArgs(BaseModel):
     outcome: Literal["fix_code", "no_code_change"] = Field(
         description="fix_code: a confirmed code defect, move to fixing. no_code_change: the behaviour is intended "
@@ -337,9 +342,14 @@ def conclude_investigation(ctx: ToolContext, a: ConcludeArgs) -> dict:
     if a.outcome == "no_code_change" and ctx.case.type == "bug":
         raise ToolError("The case is still classified as a bug. If the behaviour is intended or operational, "
                         "reclassify it (set_classification, trigger 'evidence') before concluding.")
+    ev = list(ctx.db.execute(select(Evidence).where(Evidence.id.in_(h.evidence_for or [0]))).scalars())
+    if a.outcome == "no_code_change" and not any(e.tool in SYSTEM_EVIDENCE_TOOLS for e in ev):
+        raise ToolError("A documented rule says what should happen, not what the system actually does. Before "
+                        "concluding 'no code change', back the hypothesis with evidence from the live system "
+                        "(get_config / get_config_history / query_logs / query_db_readonly / read_file) and cite it "
+                        "in update_hypothesis.")
     actions.record_fact(ctx.db, ctx.case, key="root_cause", value=a.root_cause, confidence=0.9,
                         source_type="evidence", source_ref=f"hypothesis:{h.id}")
-    ev = list(ctx.db.execute(select(Evidence).where(Evidence.id.in_(h.evidence_for or [0]))).scalars())
     stage_from = ctx.case.stage
     stage_to = "fixing" if a.outcome == "fix_code" else "validating"
     if a.outcome == "fix_code":

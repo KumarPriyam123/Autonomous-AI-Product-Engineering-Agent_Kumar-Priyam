@@ -2,6 +2,18 @@
 
 Approaches considered, rejected and implemented, with the reasoning. Newest first within each phase.
 
+## First live Gemini run (after Phase 7)
+
+| # | Decision | Chosen | Rejected, and why |
+| --- | --- | --- | --- |
+| 86 | Quota exhaustion | Configurable fallback chain per tier (`LLM_FALLBACK_AGENT/STRONG/CHEAP`, then cheaper tiers' chains). When a model's daily quota is used up, the key has none for it, or it returns 404, the router skips it for the time the API names and tries the next model; per-minute 429s wait for the `retryDelay` without burning a retry or tripping the breaker; other 4xx are not retried | Failing the run: the free tier has no `gemini-4-neon` quota at all, so every judge call failed. Retrying 429s with a short backoff: wasted all three attempts inside the same minute |
+| 91 | Second provider | NVIDIA NIM through an OpenAI-compatible provider, reached via `nim:` entries at the end of the fallback chains (Kimi K3.1 Pro, then GLM-5.3 Flash, by benchmark); per-provider circuit breakers; Gemini replays another model's tool calls with its documented placeholder thought signature | NIM first: ~29 tokens/s vs ~245 for Hydrogen, ~40 RPM and prototyping-only terms. One shared breaker: a Gemini outage would also block the fallback |
+| 92 | Failing model | A model still failing after its retries (5xx, overloaded, timeouts) is skipped for 2 minutes and the chain moves on; the requester sees a plain escalation note, raw errors stay in the activity log | Fail the run: live, NIM's shared Kimi endpoint answered 503 Overloaded on about half of calls and escalated a case that GLM could have served |
+| 87 | Agent output budget | 16,384 tokens per call (thinking included), doubled on each repair; a `MAX_TOKENS` stop is reported to the model as "keep the call smaller" | 4,096 (the SDK default we had): the model's thinking plus a full `propose_fix` patch ran out, the reply came back empty and the case escalated |
+| 88 | Step budget | 40 model calls per run | 24: a live investigate + fix took 25-30 calls on `gemini-4-hydrogen` and escalated one step before `open_pr` |
+| 89 | "No code change" needs live evidence | `conclude_investigation(no_code_change)` is refused unless the confirmed hypothesis cites evidence from the running system (config, config history, logs, data, code), not only a knowledge-base rule | Trusting the rule alone: in the live run the agent closed Scenario 3 and the evening-slowness case from the RBI rule without opening the config or logs |
+| 90 | Initial classification | Intake classifies from the requester's account ("blocked / broken / miscalculated" starts as bug, books that don't balance are a bug) and leaves verifying intent to the investigation, which reclassifies on evidence | Classifying from a knowledge-base hit at intake: skipped the investigation, so Scenario 3 never showed a reclassification and EMI went to product as an enhancement |
+
 ## Phase 7: evaluation, deployment, docs
 
 | # | Decision | Chosen | Rejected, and why |

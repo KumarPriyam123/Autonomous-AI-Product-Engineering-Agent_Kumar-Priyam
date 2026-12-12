@@ -66,8 +66,14 @@ def render(payload: dict[str, Any], scenarios: list[Scenario]) -> str:
                 "skipped and the LLM judge does not run. Run `python -m evals run --mode live --report` with "
                 "`GEMINI_API_KEY` set to replace this file with real numbers.", ""]
     else:
-        out += [f"Models: agent `{cfg.get('agent')}`, simulated requester `{cfg.get('cheap')}`, judge "
-                f"`{cfg.get('strong')}`. Eval overhead (simulator + judge): ${s.get('eval_cost_usd', 0):.4f}.", ""]
+        judges = sorted({r["judge"]["model"] for r in payload["results"] if (r.get("judge") or {}).get("model")})
+        judge = f"`{cfg.get('strong')}`"
+        if judges and judges != [cfg.get("strong")]:
+            judge += f" (no quota for it on this key, so the router fell back to {', '.join(f'`{j}`' for j in judges)})"
+        out += [f"Models: agent `{cfg.get('agent')}`, simulated requester `{cfg.get('cheap')}`, judge {judge}. "
+                f"Eval overhead (simulator + judge): ${s.get('eval_cost_usd', 0):.4f}.", ""]
+    for note in payload.get("notes") or []:
+        out += [f"> {note}", ""]
 
     out += ["## Summary", "", "| | |", "| --- | --- |",
             f"| Scenarios | {s['total']} ({s['ran']} ran, {s['skipped']} skipped, {s['errors']} errors) |",

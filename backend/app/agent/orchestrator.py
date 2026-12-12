@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..core import audit, events, faults
 from ..db import SessionLocal
 from ..llm.base import LLMError, LLMResponse, ToolCall, ToolResult, ToolSpec, Turn, Usage
@@ -69,6 +70,9 @@ def _malformed(resp: LLMResponse) -> str | None:
         return "the function call was malformed"
     if resp.tool_calls:
         return None
+    if "MAX_TOKENS" in (resp.finish_reason or "").upper():
+        return ("it hit the output length limit before finishing; keep each call smaller (for example, change "
+                "only the lines that need to change)")
     text = (resp.text or "").strip()
     if not text:
         return "it was empty"
@@ -123,8 +127,10 @@ class Loop:
         return cost
 
     # ---------------------------------------------------------------- escalation
-    def force_escalate(self, st: RunState, reason: str, detail: str, to_role: str | None = None) -> None:
-        """Escalation decided by code (budget, outage, repeated malformed output)."""
+    def force_escalate(self, st: RunState, reason: str, detail: str, to_role: str | None = None,
+                       technical: str = "") -> None:
+        """Escalation decided by code (budget, outage, repeated malformed output). ``detail`` is shown to the
+        requester; ``technical`` (raw provider errors) goes only to the activity log."""
         to_role = to_role or ("pm" if self.case.stage == "product" else "engineer")
         if self.case.stage == "escalated":
             actions.post_message(self.db, self.case,
@@ -142,7 +148,7 @@ class Loop:
             )
         st.stop_reason = st.stop_reason or reason.replace(" ", "_")
         self.step(st, kind="policy", tool_name="escalate", result_status="escalated", reasoning=reason,
-                  result_preview=detail)
+                  result_preview=f"{detail} {technical}".strip())
 
     # ---------------------------------------------------------------- tool calls
     def _granted_approval(self, name: str) -> Approval | None:
@@ -210,7 +216,7 @@ class Loop:
 
     # ---------------------------------------------------------------- the loop
     def run(self, st: RunState) -> None:
-        max_steps = int(self.policy.budgets.get("max_steps_per_run", 24))
+        max_steps = int(self.policy.budgets.get("max_steps_per_run", 40))
         max_cost = float(self.policy.budgets.get("max_cost_usd_per_case", 1.5))
         try:
             router = get_router()
@@ -243,10 +249,14 @@ class Loop:
                 resp = _injected_garbage(router.model_for("agent"))
             else:
                 try:
-                    resp = router.generate(tier="agent", system=system, turns=turns, tools=tools)
+                    # each repair doubles the output budget: thinking plus a full patch can outgrow the default
+                    budget = get_settings().llm_max_output_tokens * (2 ** min(st.repairs, 2))
+                    resp = router.generate(tier="agent", system=system, turns=turns, tools=tools,
+                                           max_output_tokens=budget)
                 except LLMError as exc:
                     self.force_escalate(st, "AI model unavailable",
-                                        f"the AI model failed repeatedly ({exc}).", "admin")
+                                        "none of the AI models I can use answered, even after retries.", "admin",
+                                        technical=str(exc))
                     return
 
             cost = self.charge(resp)
