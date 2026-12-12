@@ -1,2 +1,2 @@
 """Agent tools. Importing this package registers every tool with the registry."""
-from . import conversation, decisions  # noqa: F401
+from . import conversation, decisions, fixing, investigation  # noqa: F401

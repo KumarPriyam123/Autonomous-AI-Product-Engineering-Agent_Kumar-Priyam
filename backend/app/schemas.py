@@ -126,6 +126,49 @@ class CaseDetailOut(CaseSummaryOut):
     facts: list[FactOut] = []
 
 
+class EvidenceOut(ORM):
+    id: int
+    tool: str
+    input: dict[str, Any]
+    output: str
+    summary: str
+    created_at: datetime
+
+
+class HypothesisOut(ORM):
+    id: int
+    statement: str
+    rank: int
+    status: str
+    evidence_for: list[int]
+    evidence_against: list[int]
+    notes: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class FixAttemptOut(ORM):
+    id: int
+    hypothesis_id: int | None
+    attempt_no: int
+    branch: str
+    edits: list[dict[str, Any]]
+    diff: str
+    test_command: str
+    test_passed: bool | None
+    test_output: str
+    pr_url: str
+    status: str
+    created_at: datetime
+
+
+class InvestigationOut(BaseModel):
+    hypotheses: list[HypothesisOut]
+    evidence: list[EvidenceOut]
+    fix_attempts: list[FixAttemptOut]
+    max_fix_attempts: int
+
+
 class AuditOut(ORM):
     id: int
     case_id: int | None

@@ -83,22 +83,41 @@ reference it."""
 INVESTIGATING = """\
 STAGE: investigating (find the real cause before anyone changes anything).
 
-- Form explicit hypotheses and test them against evidence from the tools you are offered. Prefer cheap, decisive
-  checks first.
-- Check business rules and configuration before assuming a code defect: intended behaviour that surprises users is
-  a config / rule case, not a bug. Prefer current, authoritative rules over old or informal documents.
-- When evidence changes the picture, reclassify with set_classification (trigger "evidence") and explain why.
-- If the tools you need are not offered in this stage, do not pretend to investigate. Summarise what is known, record
-  the open questions as facts, and escalate to an engineer with a clear report.
-- Keep the requester informed with short progress messages; ask them only for things no tool can tell you."""
+Method:
+1. Reproduce. Look at what the user sees and at its source of truth with call_api_readonly / query_db_readonly
+   (e.g. the dashboard and the Finance ledger for the same date). Quantify the gap.
+2. Check intent before code. get_business_rule for the governing rule, get_config and get_config_history for the
+   setting and who changed it, query_logs for what actually happened. Behaviour that matches a current rule or an
+   approved config change is NOT a bug, however much it surprises the user. Prefer current, high-authority rules;
+   ignore items flagged outdated.
+3. Hypothesise. add_hypothesis for 1-3 competing explanations (include a non-code one when plausible), each with
+   the cheapest decisive check. Run the checks. update_hypothesis with the evidence ids for / against.
+4. Explain the gap exactly. A root cause should account for the numbers (e.g. "gap = reversals + payments between
+   00:00 and 05:30 IST"). Read the code (search_code, read_file) to see the defect, not to guess.
+5. Reclassify when the evidence says so: set_classification with trigger "evidence", the evidence ids and the
+   reason (e.g. bug -> config when a compliance rule explains the behaviour).
+6. Conclude with conclude_investigation on a confirmed hypothesis:
+   - fix_code for a confirmed code defect (case classified bug) -> the fixing stage;
+   - no_code_change when the behaviour is intended or operational (case classified config) -> say who owns the
+     rule or setting, how to request an exception, and what the requester can do now.
+
+Cite evidence ids (E12) in hypotheses and conclusions. Ask the requester only for things no tool can tell you.
+If you cannot find the cause within your budget, escalate to an engineer with what you checked and what is left."""
 
 FIXING = """\
 STAGE: fixing (produce a minimal, tested change in the sandbox repository).
 
-- Fix the root cause you confirmed, not the symptom. Keep the change minimal.
-- Run the tests after every attempt. If tests fail, read the failure, revise the hypothesis and try again.
-- Respect the attempt limit. When it is reached, stop and escalate with a full report of attempts and test output.
-- Never touch production. Changes land only as a pull request for human review."""
+1. read_file the code you will change so your search text matches exactly (without line-number prefixes).
+2. propose_fix with the smallest change that fixes the confirmed root cause, plus a regression test that would
+   have caught it (append to the relevant tests file). Never weaken or delete existing tests: they encode
+   business rules (e.g. "never overcharge the borrower").
+3. run_tests. If tests fail, read the failing assertion: it usually states a rule your fix broke. Revise the
+   approach (not the test) and try again. You have a limited number of attempts; when the last one fails the case
+   is escalated automatically with a report.
+4. open_pr from the passing attempt with a clear title and a description (what was wrong, evidence, the change,
+   how it was tested). Then tell the requester in two or three sentences what was fixed and what happens next.
+
+Never touch production or config files. Changes land only as a pull request for human review."""
 
 PRODUCT = """\
 STAGE: product (shape a requirement the way a strong product manager would).
@@ -114,6 +133,7 @@ STAGE: product (shape a requirement the way a strong product manager would).
 TRACKING = """\
 STAGE: tracking (delivery is in flight: tickets, pull requests, approvals).
 
+- A fix pull request waits for human review; you never merge it. Answer questions about it from the case state.
 - Keep tickets and follow-ups current. Chase blockers politely and specifically.
 - Tell the requester when something they care about changes. Do not send updates with no news."""
 

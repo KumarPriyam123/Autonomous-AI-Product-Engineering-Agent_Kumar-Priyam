@@ -15,8 +15,8 @@ Each phase is built in its own session and ends with a pull request into `main`.
 | --- | --- | --- |
 | 1 | Foundation: data model, auth/RBAC, audit chain, LLM layer, policy engine, tool registry, sandbox, UI shell | done |
 | 2 | Agent core: orchestrator loop, context builder, intake and requirement gathering, classification with history | done |
-| 3 | Bug investigation and resolution: investigation tools, hypotheses, knowledge search, test runner, PRs, escalation | next |
-| 4 | Product requirement management: PRD, decisions, conflicts, approvals, tickets | |
+| 3 | Bug investigation and resolution: investigation tools, hypotheses, knowledge search, test runner, PRs, escalation | done |
+| 4 | Product requirement management: PRD, decisions, conflicts, approvals, tickets | next |
 | 5 | Ownership and learning: follow-ups, ticket tracking, validation and reopen, feedback to lessons, insights | |
 | 6 | UI completion and polish across every screen | |
 | 7 | Evaluation framework, Azure deployment, final docs and demo script | |
@@ -55,7 +55,15 @@ with a reason, revisable later.
 - Tests with `FakeProvider` scripts: redundant question blocked, policy denial fed back to the model, classification
   history kept, budget escalation, malformed output recovery.
 
-## Phase 3: bug investigation and resolution (Scenarios 1, 3, 5)
+## Phase 3: bug investigation and resolution (done)
+
+Built as briefed. Notes for later phases: investigation tools store `evidence` rows automatically
+(`records_evidence=True` in the registry); `conclude_investigation` moves a bug to `fixing` or a config case to
+`validating`; `open_pr` moves the case to `tracking` and records `fix_attempts.pr_url` / `branch` (the Phase 5
+webhook can match on the branch `credresolve/<case-key>-fix-<n>`). `python -m app.demo.replay` fills a database
+with Scenarios 1, 3, 5 for UI work without a key. `max_steps_per_run` is now 24.
+
+Brief:
 
 - Knowledge search (`knowledge/search.py`): hybrid keyword (BM25) + optional Gemini embeddings; rank by relevance,
   authority and validity dates (an item past `effective_to` is flagged outdated, never preferred over a current rule).

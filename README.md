@@ -49,6 +49,9 @@ Sign in with any demo persona (password `demo1234` for all):
 
 ```bash
 make test        # platform tests (fake LLM, no key needed) + CollectX sandbox tests
+
+# No Gemini key yet? Replay Scenarios 1, 3, 5 with scripted model decisions (real tools and tests):
+cd backend && LLM_PROVIDER=fake python -m app.demo.replay   # add 'emi --forced-failure' for the escalation path
 ```
 
 ## Configuration

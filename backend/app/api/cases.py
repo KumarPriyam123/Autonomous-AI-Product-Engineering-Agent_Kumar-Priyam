@@ -11,11 +11,25 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..agent import actions
 from ..agent.dispatch import dispatch
+from ..agent.policy import get_policy
 from ..core import audit, events
 from ..core.rbac import has_permission
 from ..core.security import CurrentUser, require
 from ..db import get_db
-from ..models import AgentStep, AuditLog, Case, CaseFact, CaseParticipant, Classification, Feedback, Message, User
+from ..models import (
+    AgentStep,
+    AuditLog,
+    Case,
+    CaseFact,
+    CaseParticipant,
+    Classification,
+    Evidence,
+    Feedback,
+    FixAttempt,
+    Hypothesis,
+    Message,
+    User,
+)
 from ..schemas import (
     AuditOut,
     CaseCreateIn,
@@ -23,7 +37,11 @@ from ..schemas import (
     CaseSummaryOut,
     ClassificationOut,
     ClassificationOverrideIn,
+    EvidenceOut,
     FactOut,
+    FixAttemptOut,
+    HypothesisOut,
+    InvestigationOut,
     MessageIn,
     MessageOut,
     StepOut,
@@ -144,6 +162,22 @@ def override_classification(case_id: int, body: ClassificationOverrideIn, db: DB
 def list_steps(case_id: int, db: DB, user: CurrentUser) -> list[AgentStep]:
     load_case(db, user, case_id)
     return list(db.execute(select(AgentStep).where(AgentStep.case_id == case_id).order_by(AgentStep.id)).scalars())
+
+
+@router.get("/{case_id}/investigation", response_model=InvestigationOut)
+def investigation(case_id: int, db: DB, user: CurrentUser) -> InvestigationOut:
+    """Evidence, hypotheses and fix attempts for the investigation workspace."""
+    load_case(db, user, case_id)
+
+    def all_of(model, order):
+        return list(db.execute(select(model).where(model.case_id == case_id).order_by(*order)).scalars())
+
+    return InvestigationOut(
+        hypotheses=[HypothesisOut.model_validate(h) for h in all_of(Hypothesis, (Hypothesis.rank, Hypothesis.id))],
+        evidence=[EvidenceOut.model_validate(e) for e in all_of(Evidence, (Evidence.id,))],
+        fix_attempts=[FixAttemptOut.model_validate(f) for f in all_of(FixAttempt, (FixAttempt.attempt_no,))],
+        max_fix_attempts=int(get_policy().budgets.get("max_fix_attempts", 3)),
+    )
 
 
 @router.get("/{case_id}/timeline", response_model=list[AuditOut])

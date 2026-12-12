@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Activity, ArrowLeft, ArrowUp, CircleDollarSign, Fingerprint, History, ListChecks, PencilLine, UserRound } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Activity, ArrowLeft, ArrowUp, CircleDollarSign, Fingerprint, History, ListChecks, MessagesSquare, Microscope, PencilLine, UserRound } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Link, useParams } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
 import { toast } from 'sonner'
-import { ActivityTimeline, ClassificationEvent, ConfidenceMeter, EscalationNote, LiveStatus, QuestionCard, TRIGGER_LABEL } from '@/components/agent'
+import { ActivityTimeline, ClassificationEvent, ConfidenceMeter, EscalationNote, FindingCard, LiveStatus, PrCard, QuestionCard, TRIGGER_LABEL } from '@/components/agent'
+import { InvestigationView } from '@/components/investigation'
 import { AgentAvatar, Avatar, Badge, Button, EmptyState, Kbd, SectionLabel, Skeleton, stageTone, Textarea, typeTone } from '@/components/ui'
-import { api, subscribeCase, type CaseDetail, type Message } from '@/lib/api'
+import { api, subscribeCase, type CaseDetail, type Investigation, type Message } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { cn, formatTime, STAGE_LABEL, timeAgo, TYPE_LABEL, usd } from '@/lib/utils'
 
@@ -19,12 +20,21 @@ export default function CaseView() {
   const qc = useQueryClient()
   const { data: c, isLoading } = useQuery({ queryKey: ['case', id], queryFn: () => api.case(id), refetchInterval: 15000 })
   const [tab, setTab] = useState<Tab>('overview')
+  const [view, setView] = useState<'chat' | 'investigation'>('chat')
+  const [focus, setFocus] = useState<number | null>(null)
+  const { data: inv } = useQuery({ queryKey: ['investigation', id], queryFn: () => api.investigation(id) })
+  const counts = investigationCounts(inv)
+  const showEvidence = useCallback((evidenceId: number | null) => {
+    if (evidenceId !== null) setView('investigation')
+    setFocus(evidenceId)
+  }, [])
 
   // Live updates: any event on this case refreshes the relevant queries.
   useEffect(() => {
     return subscribeCase(id, (event) => {
       qc.invalidateQueries({ queryKey: ['case', id] })
       if (event === 'step' || event.startsWith('run.')) qc.invalidateQueries({ queryKey: ['steps', id] })
+      if (['evidence', 'hypothesis', 'fix_attempt', 'run.finished'].includes(event)) qc.invalidateQueries({ queryKey: ['investigation', id] })
       qc.invalidateQueries({ queryKey: ['timeline', id] })
     })
   }, [id, qc])
@@ -62,8 +72,39 @@ export default function CaseView() {
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[1fr_400px]">
-        <Conversation c={c} />
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="flex min-h-0 min-w-0 flex-col">
+          {(counts.any || ['bug', 'config'].includes(c.type)) && (
+            <div className="flex items-center gap-1 border-b border-line px-4 py-1.5" role="tablist" aria-label="Case view">
+              {([
+                ['chat', 'Conversation', MessagesSquare, null],
+                ['investigation', 'Investigation', Microscope, counts.any ? `${counts.evidence} evidence · ${counts.hypotheses} hypotheses${counts.attempts ? ` · ${counts.attempts} fix${counts.attempts > 1 ? 'es' : ''}` : ''}` : null],
+              ] as const).map(([k, label, Icon, meta]) => (
+                <button
+                  key={k}
+                  role="tab"
+                  aria-selected={view === k}
+                  onClick={() => setView(k)}
+                  className={cn(
+                    'flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors',
+                    view === k ? 'bg-white/[0.07] text-fg' : 'text-fg-subtle hover:text-fg-muted',
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                  {meta && <span className="font-mono text-[11px] font-normal text-fg-subtle">{meta}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {view === 'chat' ? (
+            <Conversation c={c} onEvidence={showEvidence} onInvestigation={() => setView('investigation')} />
+          ) : (
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <InvestigationView inv={inv} focus={focus} onFocus={showEvidence} />
+            </div>
+          )}
+        </div>
         <aside className="hidden min-h-0 flex-col border-l border-line bg-[#0b0b0f] lg:flex">
           <div className="flex gap-1 border-b border-line px-3 py-2">
             {([
@@ -97,7 +138,7 @@ export default function CaseView() {
 }
 
 /* ---------------------------------------------------------------- conversation */
-function Conversation({ c }: { c: CaseDetail }) {
+function Conversation({ c, onEvidence, onInvestigation }: { c: CaseDetail; onEvidence: (id: number) => void; onInvestigation: () => void }) {
   const { user } = useAuth()
   const qc = useQueryClient()
   const [text, setText] = useState('')
@@ -129,7 +170,7 @@ function Conversation({ c }: { c: CaseDetail }) {
   const submit = () => text.trim() && send.mutate(text.trim())
 
   return (
-    <section className="flex min-h-0 flex-col">
+    <section className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[760px] space-y-6 px-6 py-8">
           <AnimatePresence initial={false}>
@@ -147,6 +188,8 @@ function Conversation({ c }: { c: CaseDetail }) {
                   />
                 )
               if (m.author_type === 'agent' && kind === 'escalation') return <EscalationNote key={m.id} m={m} />
+              if (m.author_type === 'agent' && kind === 'finding') return <FindingCard key={m.id} m={m} onEvidence={onEvidence} />
+              if (m.author_type === 'agent' && kind === 'pr') return <PrCard key={m.id} m={m} onOpen={onInvestigation} />
               return <Bubble key={m.id} m={m} mine={m.author_id === user?.id} />
             })}
           </AnimatePresence>
@@ -425,4 +468,13 @@ function AuditTrail({ id }: { id: number }) {
       ))}
     </div>
   )
+}
+
+function investigationCounts(inv: Investigation | undefined) {
+  return {
+    evidence: inv?.evidence.length ?? 0,
+    hypotheses: inv?.hypotheses.length ?? 0,
+    attempts: inv?.fix_attempts.length ?? 0,
+    any: !!inv && inv.evidence.length + inv.hypotheses.length + inv.fix_attempts.length > 0,
+  }
 }

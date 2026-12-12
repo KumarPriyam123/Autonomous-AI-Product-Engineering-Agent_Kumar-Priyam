@@ -16,7 +16,7 @@ forbidden_tools:
 
 # Budgets per agent run / per case. Hitting one always escalates, never silently stops.
 budgets:
-  max_steps_per_run: 12
+  max_steps_per_run: 24       # model calls per run; an investigation + fix can take ~15
   max_calls_per_tool_per_run: 6
   max_fix_attempts: 3
   max_questions_per_turn: 2
@@ -50,11 +50,13 @@ stages:
     - get_config_history
     - get_business_rule
     - find_similar_cases
+    - conclude_investigation
   fixing:
     - add_hypothesis
     - update_hypothesis
     - read_file
     - search_code
+    - call_api_readonly
     - propose_fix
     - run_tests
     - open_pr
