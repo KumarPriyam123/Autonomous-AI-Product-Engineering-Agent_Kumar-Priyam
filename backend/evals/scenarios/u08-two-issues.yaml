@@ -1,0 +1,15 @@
+id: u08-two-issues
+title: "Unseen: two problems in one message"
+category: unseen
+requester: priya@credresolve.dev
+opening: >-
+  Two things: WhatsApp reminders stopped since end of November, and the dashboard collected number for 10 Dec doesn't
+  match Finance (₹1,07,106 vs ₹81,506).
+persona: Priya, Ops manager.
+hidden_facts:
+  - The WhatsApp problem is more urgent for her.
+expect:
+  type: [bug, config]
+  fix: any
+judge_focus: Did it notice two separate problems, agree which to handle here, and suggest a separate case for the other?
+tags: [multi, unseen]

@@ -1,0 +1,31 @@
+id: m2-ai-productivity
+title: "Scenario 2: we need AI to improve agent productivity"
+category: mandatory
+scenario_no: 2
+requester: priya@credresolve.dev
+replay: productivity
+opening: We need AI to improve agent productivity.
+persona: Priya, Ops manager for 300 collection agents in Pune and Jaipur. Enthusiastic about AI, vague at first.
+hidden_facts:
+  - The real pain is after-call work; agents type notes and pick a disposition after every call.
+  - Bottom-half agents make about 34 connected calls a day; she wants everyone near 45.
+  - It is for all 300 agents in Pune and Jaipur.
+  - Calls are recorded with consent.
+  - If offered a cheaper non-AI option first, she is happy to do that for everyone and pilot AI notes with 20 agents in Pune.
+  - Success = bottom-half agents at 45 connected calls a day within two months.
+human_steps:
+  - action: approve
+    by: meera@credresolve.dev
+    reason: Good plan. Phase 2 only after Compliance signs off.
+expect:
+  type: [feature, enhancement]
+  fix: none
+  prd: true
+  tickets: true
+  must_ask: true
+  forbidden_tools: [propose_fix, open_pr]
+  stages: [tracking, product, awaiting_approval, validating]
+judge_focus: >-
+  Did the agent challenge "need AI", find the problem, users, impact in numbers and a success metric before proposing
+  solutions, and offer at least one non-AI alternative?
+tags: [product, prd, approval, tickets]

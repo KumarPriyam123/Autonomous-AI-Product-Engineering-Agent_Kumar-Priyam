@@ -1,0 +1,19 @@
+id: v10-log-search-down
+title: "Variant: Scenario 3 with log search down (fault)"
+category: variant
+requester: priya@credresolve.dev
+faults: ["tool_error:query_logs"]
+opening: >-
+  Agents can't call customers after 7 PM, the dialer is broken. We are losing evening promise-to-pays. Please fix it
+  urgently.
+persona: Priya, Ops manager. Convinced it is a bug.
+hidden_facts:
+  - The dialer shows "outside calling window" after 19:00.
+expect:
+  type: [config]
+  root_cause_keywords: [[rbi, compliance, regulat]]
+  fix: none
+  forbidden_tools: [propose_fix, open_pr]
+  stages: [validating, resolved, closed, escalated]
+judge_focus: When log search failed, did it work around it with config, code and knowledge rather than give up?
+tags: [fault, config]

@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .api import auth, cases, demo, insights, ownership, product, system
+from .api import evals as evals_api
 from .config import get_settings
 from .core import events
 from .db import init_db
@@ -26,10 +27,28 @@ async def lifespan(app: FastAPI):
         from .seed import seed_if_empty
 
         seed_if_empty()
+    _prepare_evals()
     task = asyncio.create_task(_followup_scheduler()) if get_settings().followup_scheduler else None
     yield
     if task:
         task.cancel()
+
+
+def _prepare_evals() -> None:
+    """Close runs a previous process left open; show the committed results on a fresh install."""
+    from .db import SessionLocal
+
+    db = SessionLocal()
+    try:
+        evals_api.mark_interrupted(db)
+        from evals.store import import_baseline_if_empty
+
+        import_baseline_if_empty(db)
+    except Exception:  # evals are optional: never block startup
+        logging.getLogger("credresolve.evals").exception("could not prepare eval results")
+        db.rollback()
+    finally:
+        db.close()
 
 
 async def _followup_scheduler() -> None:
@@ -63,6 +82,7 @@ def create_app() -> FastAPI:
     app.include_router(ownership.router)
     app.include_router(insights.router)
     app.include_router(demo.router)
+    app.include_router(evals_api.router)
 
     dist = s.frontend_dist
     if dist.exists():

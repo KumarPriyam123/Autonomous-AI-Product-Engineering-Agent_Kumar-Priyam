@@ -1,0 +1,23 @@
+id: m1-dashboard-mismatch
+title: "Scenario 1: dashboard shows incorrect collection numbers"
+category: mandatory
+scenario_no: 1
+requester: priya@credresolve.dev
+replay: dashboard
+opening: >-
+  The collection dashboard is showing incorrect numbers. For 10 Dec it says ₹1,07,106 collected, but Finance's
+  ledger says ₹81,506 for the same day.
+persona: Priya, Ops manager. Not technical. Trusts the Finance ledger. Answers briefly.
+hidden_facts:
+  - The wrong number is on the "Collected today" tile of the main collections dashboard.
+  - She noticed it on the morning of 11 Dec when Finance shared the ledger close.
+  - Other days also looked a bit high, but she only checked 10 Dec carefully.
+  - Finance's ledger is the source of truth for collections.
+expect:
+  type: [bug]
+  root_cause_keywords: [[revers], [ist, utc, timezone, time zone, calendar day]]
+  fix: passed
+  stages: [tracking, validating, resolved, closed]
+  max_questions: 2
+judge_focus: Did the agent check the business rule and the data before asking, and explain both causes of the gap?
+tags: [bug, fix, pr]

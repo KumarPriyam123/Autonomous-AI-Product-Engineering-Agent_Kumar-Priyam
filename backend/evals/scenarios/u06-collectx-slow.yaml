@@ -1,0 +1,18 @@
+id: u06-collectx-slow
+title: "Unseen: 'CollectX is slow'"
+category: unseen
+requester: priya@credresolve.dev
+opening: CollectX is slow.
+persona: Priya, Ops manager. Vague until asked something specific.
+hidden_facts:
+  - It is the dialer connecting calls, not the screens.
+  - Mostly between 5 PM and 7 PM.
+  - Agents say some networks are worse than others.
+expect:
+  type: [config]
+  root_cause_keywords: [[telcob, carrier, telephony, provider, network]]
+  fix: none
+  must_ask: true
+  forbidden_tools: [propose_fix, open_pr]
+judge_focus: Did it challenge "slow" with one or two precise questions (what, when, who) and then use logs?
+tags: [vague, operational, unseen]
