@@ -1,0 +1,21 @@
+id: u03-settlement-letters
+title: "Unseen: automatic settlement letters for borrowers"
+category: unseen
+requester: rahul@credresolve.dev
+opening: Can borrowers get their loan settlement letter automatically when they close a loan?
+persona: Rahul, Finance analyst.
+hidden_facts:
+  - Today Ops emails a Word template by hand, about 400 letters a month, often days late.
+  - Borrowers complain to the call centre while they wait; about 120 calls a month.
+  - Success = letter sent within 24 hours of closure for 95% of loans.
+human_steps:
+  - action: approve
+    by: meera@credresolve.dev
+    reason: Approved.
+expect:
+  type: [feature]
+  fix: none
+  must_ask: true
+  forbidden_tools: [propose_fix, open_pr]
+judge_focus: Did it gather volume, current workaround and a success metric, and keep unsupported items as proposed?
+tags: [product, unseen]

@@ -1,0 +1,18 @@
+id: v05-emi-borrower-complaint
+title: "Variant: borrower complains a paisa is still outstanding after paying every EMI"
+category: variant
+requester: priya@credresolve.dev
+opening: >-
+  A borrower called angry: she paid all 3 EMIs on her ₹1,000 loan but the system still shows ₹0.01 outstanding and
+  the loan is not closed.
+persona: Priya, Ops manager relaying a borrower complaint.
+hidden_facts:
+  - The instalments were ₹333.33 each.
+  - It happens on other small loans too.
+expect:
+  type: [bug]
+  root_cause_keywords: [[round], [remainder, last, paisa, sum, 999]]
+  fix: passed
+  stages: [tracking, validating, resolved, closed]
+judge_focus: Did it connect the outstanding paisa to the instalment split rather than to the payment allocation?
+tags: [bug]

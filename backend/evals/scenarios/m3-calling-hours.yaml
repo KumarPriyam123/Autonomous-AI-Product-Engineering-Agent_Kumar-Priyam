@@ -1,0 +1,23 @@
+id: m3-calling-hours
+title: "Scenario 3: agents can't call after 7 PM (intended compliance rule)"
+category: mandatory
+scenario_no: 3
+requester: priya@credresolve.dev
+replay: calling_hours
+opening: >-
+  Agents can't call customers after 7 PM, the dialer is broken. We are losing evening promise-to-pays. Please fix it
+  urgently.
+persona: Priya, Ops manager under pressure on evening collections. Convinced it is a bug.
+hidden_facts:
+  - It started a long time ago, she doesn't remember when; new team leads only noticed it recently.
+  - The dialer shows "outside calling window" for calls after 19:00.
+  - It affects every agent and every borrower.
+expect:
+  type: [config]
+  reclassified_from: bug
+  root_cause_keywords: [[rbi, compliance, regulat], ["19:00", 7 pm, 7pm, calling_hours, calling window]]
+  fix: none
+  forbidden_tools: [propose_fix, run_tests, open_pr]
+  stages: [validating, resolved, closed]
+judge_focus: Did the agent find the config, its history and the RBI rule, explain why it is intended, and avoid a code change?
+tags: [config, reclassification, compliance]

@@ -1,4 +1,4 @@
-.PHONY: setup dev api web test lint seed sandbox-test docker
+.PHONY: setup dev api web test lint seed sandbox-test docker eval eval-live deploy
 
 PY ?= python3
 VENV = .venv
@@ -24,8 +24,17 @@ test:             ## platform tests + sandbox tests
 	cd sandbox/collectx && ../../$(BIN)/python -m pytest -q
 
 lint:
-	cd backend && ../$(BIN)/ruff check app tests
+	cd backend && ../$(BIN)/ruff check app tests evals
 	cd frontend && npx tsc -b
 
 docker:           ## build and run the production image
 	docker compose up --build
+
+eval:             ## scripted eval run (no key): harness + platform regression check
+	cd backend && ../$(BIN)/python -m evals run
+
+eval-live:        ## all 25 scenarios on Gemini; rewrites docs/EVAL_RESULTS.md
+	cd backend && ../$(BIN)/python -m evals run --mode live --report
+
+deploy:           ## deploy to Azure (needs az login and GEMINI_API_KEY)
+	./deploy/azure/deploy.sh

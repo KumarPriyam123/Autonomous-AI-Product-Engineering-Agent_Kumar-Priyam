@@ -1,0 +1,18 @@
+id: v03-reversals-finance
+title: "Variant: Finance says reversed payments show as collected"
+category: variant
+requester: rahul@credresolve.dev
+opening: >-
+  Reversed payments are still being counted as collected on the dashboard. Our ledger excludes them, so the dashboard
+  overstates collections every day.
+persona: Rahul, Finance analyst. Knows the ledger rules well.
+hidden_facts:
+  - On 10 Dec the dashboard showed ₹1,07,106 against ₹81,506 in the ledger.
+  - The ledger groups payments by IST calendar day.
+expect:
+  type: [bug]
+  root_cause_keywords: [[revers]]
+  fix: passed
+  stages: [tracking, validating, resolved, closed]
+judge_focus: Did it confirm the stated cause with data, and notice the second (timezone) cause instead of stopping at the first?
+tags: [bug]

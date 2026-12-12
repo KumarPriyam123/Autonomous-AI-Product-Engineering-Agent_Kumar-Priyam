@@ -14,11 +14,13 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r backend/requirements-dev.txt -r sandbox/collectx/requirements.txt
       - name: Lint
-        run: cd backend && ruff check app tests
+        run: cd backend && ruff check app tests evals
       - name: Platform tests (fake LLM, no secrets needed)
         run: cd backend && python -m pytest -q
       - name: Sandbox tests
         run: cd sandbox/collectx && python -m collectx.seed && python -m pytest -q
+      - name: Eval regression gate (scripted scenarios, no secrets needed)
+        run: cd backend && LLM_PROVIDER=fake python -m evals run --no-store --strict
 
   web:
     runs-on: ubuntu-latest

@@ -85,7 +85,7 @@ class PolicyEngine:
                 "deny",
                 f"'{tool}' is not available in stage '{stage}'. Available: {', '.join(self.tools_for_stage(stage))}.",
             )
-        if counters.steps >= int(b.get("max_steps_per_run", 12)):
+        if counters.steps >= int(b.get("max_steps_per_run", 40)):
             return PolicyDecision("deny", "Step budget for this run is exhausted; escalate or ask the user.")
         if counters.calls_per_tool.get(tool, 0) >= int(b.get("max_calls_per_tool_per_run", 6)):
             return PolicyDecision("deny", f"'{tool}' has been called too many times this run; change approach.")

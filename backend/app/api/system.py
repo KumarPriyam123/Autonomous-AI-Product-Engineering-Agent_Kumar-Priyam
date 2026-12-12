@@ -26,11 +26,24 @@ def health() -> dict:
             "llm_configured": s.llm_enabled}
 
 
+def _chains() -> dict:
+    """Each tier's model chain and the models currently skipped (quota used up / unavailable)."""
+    from ..llm.router import get_router
+
+    try:
+        r = get_router()
+    except Exception:  # no key: routing is not set up
+        return {}
+    return {"agent": r.chain_for("agent"), "strong": r.chain_for("strong"), "cheap": r.chain_for("cheap"),
+            "skipped": r.available()}
+
+
 @router.get("/platform")
 def platform(user: CurrentUser) -> dict:
     s = get_settings()
     return {
         "models": {"agent": s.llm_model_agent, "strong": s.llm_model_strong, "cheap": s.llm_model_cheap},
+        "fallback_chains": _chains(),
         "llm_configured": s.llm_enabled,
         "github_configured": bool(s.github_token),
         "budgets": get_policy().budgets,

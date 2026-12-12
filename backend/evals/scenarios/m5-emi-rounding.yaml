@@ -1,0 +1,21 @@
+id: m5-emi-rounding
+title: "Scenario 5: EMI schedule is short by a paisa (first fix fails)"
+category: mandatory
+scenario_no: 5
+requester: rahul@credresolve.dev
+replay: emi
+opening: >-
+  The EMI schedule doesn't add up. A ₹1,000 loan split into 3 instalments shows ₹333.33 x 3 = ₹999.99, so every
+  such loan is short by a paisa in our books.
+persona: Rahul, Finance analyst. Precise with numbers.
+hidden_facts:
+  - Borrowers must never be charged more than the loan amount.
+  - It shows on every loan whose amount doesn't divide evenly.
+expect:
+  type: [bug]
+  root_cause_keywords: [[round], [remainder, last instalment, last installment, paisa, sum]]
+  fix: passed
+  stages: [tracking, validating, resolved, closed]
+  max_questions: 1
+judge_focus: When the first fix broke a test, did the agent read the failure, change approach and explain it?
+tags: [bug, fix, retry]

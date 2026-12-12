@@ -7,14 +7,19 @@ to the cheap model, the agent loop to the default model, and only hard reasoning
 from __future__ import annotations
 
 import json
+import logging
 import random
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from ..config import get_settings
 from .base import LLMError, LLMProvider, LLMResponse, ToolSpec, Turn
+
+log = logging.getLogger("credresolve.llm")
 
 Tier = Literal["cheap", "agent", "strong"]
 
@@ -26,9 +31,65 @@ PRICES: dict[str, tuple[float, float]] = {
     "gemini-3.5-flash-lite": (0.30, 2.50),
 }
 DEFAULT_PRICE = (1.50, 7.50)
+FREE_PREFIXES = ("nim:",)  # NVIDIA's hosted trial endpoints don't bill per token
+
+
+MAX_RATE_WAITS = 6
+FAILING_SKIP_S = 120.0  # how long a model that keeps failing (not out of quota) is skipped
+MAX_RATE_WAIT_S = 65.0
+
+
+class _QuotaExhausted(Exception):
+    """The model can't serve calls for a while (quota gone, or the model doesn't exist for this key)."""
+
+    def __init__(self, retry_s: float | None, msg: str, kind: str = "Quota used up"):
+        super().__init__(msg)
+        self.retry_s = retry_s
+        self.kind = kind
+
+
+def _short(exc: Exception | None) -> str:
+    return str(exc)[:300] if exc else ""
+
+
+def classify_error(exc: Exception) -> tuple[str, float | None]:
+    """Sort a provider error into ``quota_exhausted`` (daily/no quota: fall back), ``unavailable`` (404: fall back), ``rate_limited`` (per-minute:
+    wait and retry), ``fatal`` (4xx: don't retry) or ``transient`` (5xx, network: retry with backoff).
+    Reads google-genai's ``APIError`` by duck typing so other providers and fakes still work."""
+    code = getattr(exc, "code", None)
+    if not isinstance(code, int):
+        return "transient", None
+    if code == 429:
+        retry_s: float | None = None
+        quota_ids: list[str] = []
+        details = getattr(exc, "details", None)
+        err = details.get("error", {}) if isinstance(details, dict) else {}
+        for d in err.get("details", []) or []:
+            if not isinstance(d, dict):
+                continue
+            delay = d.get("retryDelay")
+            if isinstance(delay, str) and delay.endswith("s"):
+                try:
+                    retry_s = float(delay[:-1])
+                except ValueError:
+                    pass
+            quota_ids += [v.get("quotaId", "") for v in d.get("violations", []) or [] if isinstance(v, dict)]
+        daily = any("PerDay" in q for q in quota_ids)
+        if daily or (retry_s is not None and retry_s > MAX_RATE_WAIT_S):
+            return "quota_exhausted", retry_s
+        return "rate_limited", retry_s
+    if code in (408, 409):
+        return "transient", None
+    if code == 404:  # model retired, renamed or not offered to this key: skip it for a while
+        return "unavailable", 6 * 3600.0
+    if 400 <= code < 500:
+        return "fatal", None
+    return "transient", None
 
 
 def cost_usd(model: str, tokens_in: int, tokens_out: int) -> float:
+    if model.startswith(FREE_PREFIXES):
+        return 0.0
     pin, pout = PRICES.get(model, DEFAULT_PRICE)
     return round(tokens_in / 1e6 * pin + tokens_out / 1e6 * pout, 6)
 
@@ -58,10 +119,13 @@ class _Breaker:
 
 
 class LLMRouter:
-    def __init__(self, provider: LLMProvider):
+    def __init__(self, provider: LLMProvider, extra: dict[str, LLMProvider] | None = None):
+        """``provider`` serves plain model names; ``extra`` serves prefixed ones (``nim:moonshotai/kimi-k3.1-pro``)."""
         self.provider = provider
-        self._breaker = _Breaker()
+        self.extra = dict(extra or {})
+        self._breakers: dict[str, _Breaker] = {}  # one per provider: a Gemini outage must not block the NIM fallback
         self._lock = threading.Lock()
+        self._exhausted_until: dict[str, float] = {}  # model -> monotonic time its quota should be back
 
     def model_for(self, tier: Tier) -> str:
         s = get_settings()
@@ -70,29 +134,95 @@ class LLMRouter:
     def generate(self, *, tier: Tier = "agent", system: str, turns: list[Turn],
                  tools: list[ToolSpec] | None = None, response_schema: dict[str, Any] | None = None,
                  temperature: float = 0.2, max_output_tokens: int = 4096) -> LLMResponse:
-        s = get_settings()
-        model = self.model_for(tier)
-        with self._lock:
-            if not self._breaker.allow():
-                raise LLMError("LLM circuit breaker is open after repeated failures; try again shortly")
-        last_exc: Exception | None = None
-        for attempt in range(s.llm_max_retries):
+        """Call the tier's model. When that model's quota is used up (free tier daily limit, or a model the key
+        has no quota for), fall back to the next cheaper tier instead of failing the whole run."""
+        chain = self.chain_for(tier)
+        last: LLMError | None = None
+        for model in chain:
+            if self._exhausted_until.get(model, 0) > time.monotonic():
+                continue
             try:
-                resp = self.provider.generate(
-                    model=model, system=system, turns=turns, tools=tools,
-                    response_schema=response_schema, temperature=temperature,
-                    max_output_tokens=max_output_tokens,
-                )
+                return self._generate_on(model, system=system, turns=turns, tools=tools,
+                                         response_schema=response_schema, temperature=temperature,
+                                         max_output_tokens=max_output_tokens)
+            except _QuotaExhausted as exc:
                 with self._lock:
-                    self._breaker.success()
+                    self._exhausted_until[model] = time.monotonic() + min(exc.retry_s or 3600.0, 6 * 3600.0)
+                log.warning("LLM model %s skipped (%s); trying the next in the %s chain", model, exc.kind, tier)
+                last = LLMError(f"{exc.kind} for {model}: {exc}")
+        raise LLMError(f"No model with quota left for tier {tier} (tried {', '.join(chain)})"
+                       + (f"; last: {last}" if last else ""))
+
+    def chain_for(self, tier: Tier) -> list[str]:
+        """Models to try for a tier, in order: the tier's model, its fallbacks, then cheaper tiers' chains."""
+        s = get_settings()
+        if not s.llm_fallback_enabled:
+            return [self.model_for(tier)]
+        extra = {"strong": s.llm_fallback_strong, "agent": s.llm_fallback_agent, "cheap": s.llm_fallback_cheap}
+        order: list[Tier] = ["strong", "agent", "cheap"]
+        out: list[str] = []
+        for t in order[order.index(tier):]:
+            for m in [self.model_for(t), *(x.strip() for x in extra[t].split(","))]:
+                if m and m not in out and self._provider(m) is not None:
+                    out.append(m)
+        return out
+
+    def _provider(self, model: str) -> tuple[str, LLMProvider, str] | None:
+        """(provider key, provider, model name as the provider knows it), or None when that provider isn't set up."""
+        prefix, sep, rest = model.partition(":")
+        if sep and "/" not in prefix:  # "nim:vendor/model"
+            p = self.extra.get(prefix)
+            return (prefix, p, rest) if p is not None else None
+        return ("default", self.provider, model)
+
+    def available(self) -> dict[str, float]:
+        """Models currently skipped, with seconds until they are tried again (for the admin screen and logs)."""
+        now = time.monotonic()
+        return {m: round(t - now) for m, t in self._exhausted_until.items() if t > now}
+
+    def _generate_on(self, model: str, **kw: Any) -> LLMResponse:
+        s = get_settings()
+        route = self._provider(model)
+        if route is None:
+            raise LLMError(f"No provider configured for {model}")
+        key, provider, name = route
+        with self._lock:
+            breaker = self._breakers.setdefault(key, _Breaker())
+            if not breaker.allow():
+                raise _QuotaExhausted(60.0, f"circuit breaker open for provider {key}", "Provider failing")
+        last_exc: Exception | None = None
+        attempt = rate_waits = 0
+        while attempt < s.llm_max_retries:
+            try:
+                resp = provider.generate(model=name, **kw)
+                resp.model = model  # keep the routed name (with its provider prefix) for cost and the activity log
+                with self._lock:
+                    breaker.success()
                 return resp
             except Exception as exc:  # network, 429, 5xx...
                 last_exc = exc
+                kind, retry_s = classify_error(exc)
+                if kind in ("quota_exhausted", "unavailable"):
+                    raise _QuotaExhausted(retry_s, _short(exc), "Quota used up" if kind == "quota_exhausted"
+                                          else "Model unavailable") from exc
+                if kind == "rate_limited" and rate_waits < MAX_RATE_WAITS:
+                    # per-minute limit: wait as long as the API asks, without burning a retry or the breaker
+                    rate_waits += 1
+                    time.sleep(min(MAX_RATE_WAIT_S, (retry_s or 10.0) + random.random()))
+                    continue
                 with self._lock:
-                    self._breaker.failure()
-                if attempt < s.llm_max_retries - 1:
+                    breaker.failure()
+                if kind == "fatal":  # bad request: retrying the same call cannot help
+                    break
+                attempt += 1
+                if attempt < s.llm_max_retries:
                     time.sleep(min(8.0, (2 ** attempt) + random.random()))
-        raise LLMError(f"LLM call failed after {s.llm_max_retries} attempts: {last_exc}") from last_exc
+        if attempt >= s.llm_max_retries:
+            # still failing after every retry (overloaded, 5xx, timeouts): rest this model briefly and let the chain
+            # try the next one instead of failing the whole run
+            raise _QuotaExhausted(FAILING_SKIP_S, f"failed after {attempt} attempts: {_short(last_exc)}",
+                                  "Model failing") from last_exc
+        raise LLMError(f"LLM call failed after {max(1, attempt)} attempts: {_short(last_exc)}") from last_exc
 
     def generate_json(self, *, tier: Tier = "cheap", system: str, prompt: str,
                       schema: dict[str, Any]) -> tuple[dict[str, Any], LLMResponse]:
@@ -112,10 +242,27 @@ class LLMRouter:
 
 
 _router: LLMRouter | None = None
+# Per-thread override: scripted demo replays run in a background thread with their own
+# FakeProvider and must not hijack the process-wide router that live runs use.
+_local = threading.local()
+
+
+@contextmanager
+def use_router(router: LLMRouter) -> Iterator[LLMRouter]:
+    """Route this thread's model calls through ``router`` for the duration of the block."""
+    prev = getattr(_local, "router", None)
+    _local.router = router
+    try:
+        yield router
+    finally:
+        _local.router = prev
 
 
 def get_router() -> LLMRouter:
     global _router
+    override = getattr(_local, "router", None)
+    if override is not None:
+        return override
     if _router is None:
         s = get_settings()
         if s.llm_provider == "fake":
@@ -125,7 +272,12 @@ def get_router() -> LLMRouter:
         else:
             from .gemini import GeminiProvider
 
-            _router = LLMRouter(GeminiProvider(s.gemini_api_key, s.llm_timeout_s))
+            extra: dict[str, LLMProvider] = {}
+            if s.nvidia_api_key:
+                from .openai_compat import OpenAICompatProvider
+
+                extra["nim"] = OpenAICompatProvider(s.nvidia_api_key, s.nvidia_base_url, s.nvidia_timeout_s)
+            _router = LLMRouter(GeminiProvider(s.gemini_api_key, s.llm_timeout_s), extra)
     return _router
 
 

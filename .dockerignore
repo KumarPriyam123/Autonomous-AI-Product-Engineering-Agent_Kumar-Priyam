@@ -8,3 +8,6 @@ data/
 .git
 sandbox/collectx/data/*.db
 sandbox/collectx/logs/*.log
+**/.venv
+.venv
+deploy/azure/.secrets.env

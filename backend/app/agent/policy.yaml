@@ -16,7 +16,7 @@ forbidden_tools:
 
 # Budgets per agent run / per case. Hitting one always escalates, never silently stops.
 budgets:
-  max_steps_per_run: 12
+  max_steps_per_run: 40       # model calls per run; a live investigation + fix took 25-30 on gemini-4-hydrogen
   max_calls_per_tool_per_run: 6
   max_fix_attempts: 3
   max_questions_per_turn: 2
@@ -34,6 +34,7 @@ stages:
     - update_summary
     - escalate
     - notify
+    - remember_about_requester
   intake:
     - find_similar_cases
     - get_business_rule
@@ -50,11 +51,13 @@ stages:
     - get_config_history
     - get_business_rule
     - find_similar_cases
+    - conclude_investigation
   fixing:
     - add_hypothesis
     - update_hypothesis
     - read_file
     - search_code
+    - call_api_readonly
     - propose_fix
     - run_tests
     - open_pr
@@ -67,14 +70,22 @@ stages:
     - get_business_rule
     - query_db_readonly
     - find_similar_cases
+  # While a PRD waits for sign-off, new input is still captured: a contradiction becomes
+  # a conflict (which also blocks approval) instead of waiting silently.
   awaiting_approval:
-    - request_approval
+    - propose_decision
+    - raise_conflict
+    - update_prd
     - schedule_followup
+  # Requirements can change during delivery; the same rules apply (conflicts, re-approval).
   tracking:
+    - propose_decision
+    - raise_conflict
+    - update_prd
+    - request_approval
     - create_ticket
     - update_ticket
     - schedule_followup
-    - request_approval
   validating:
     - schedule_followup
     - close_case
@@ -84,6 +95,21 @@ stages:
   resolved:
     - reopen_case
     - close_case
+  # A closed case still answers its requester; "it's back" reopens it with the reason.
+  closed:
+    - reopen_case
+
+# Follow-ups (agent/followups.py). The scheduler reconciles them from case state, reminds the right
+# person in-app, and backs off: attempt n fires first_after_minutes * backoff^(n-1) after the previous one.
+# After max_attempts the follow-up lapses: it is handed to lapse_to_role, or for validation the case is
+# closed as "no response" (reopenable). The Control room can run all pending follow-ups immediately.
+followups:
+  tick_seconds: 30
+  chase_approval: {first_after_minutes: 240, backoff: 2.0, max_attempts: 3, lapse_to_role: pm}
+  ask_info:       {first_after_minutes: 1440, backoff: 2.0, max_attempts: 2}
+  check_ticket:   {first_after_minutes: 1440, backoff: 1.5, max_attempts: 5, lapse_to_role: pm}
+  validate_fix:   {first_after_minutes: 1440, backoff: 2.0, max_attempts: 2}
+  custom:         {first_after_minutes: 60, backoff: 2.0, max_attempts: 1}
 
 # Per-tool rules.
 #   approval: none | required   -> "required" pauses the case and creates an approval
@@ -102,7 +128,9 @@ tools:
   close_case:
     approval: none
   create_ticket:
-    approval: none
+    approval: none          # the code refuses tickets without an approved PRD and with open conflicts
+  raise_conflict:
+    approval: none          # raising is safe; only a PM or approver can resolve (API, not a tool)
   query_db_readonly:
     max_rows: 200
     masked_columns: [phone, customer_name, email, pan]

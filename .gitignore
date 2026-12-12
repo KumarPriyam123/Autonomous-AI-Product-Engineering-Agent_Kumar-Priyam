@@ -20,3 +20,6 @@ frontend/dist/
 .DS_Store
 .idea/
 .vscode/
+
+# Azure deploy: generated secrets
+deploy/azure/.secrets.env

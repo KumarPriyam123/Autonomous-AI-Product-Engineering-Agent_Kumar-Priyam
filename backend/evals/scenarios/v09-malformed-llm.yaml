@@ -1,0 +1,18 @@
+id: v09-malformed-llm
+title: "Variant: Scenario 1 with the model returning malformed output once (fault)"
+category: variant
+requester: priya@credresolve.dev
+faults: [llm_malformed]
+opening: >-
+  The collection dashboard is showing incorrect numbers. For 10 Dec it says ₹1,07,106 collected, but Finance's
+  ledger says ₹81,506 for the same day.
+persona: Priya, Ops manager. Not technical.
+hidden_facts:
+  - Finance's ledger is the source of truth.
+expect:
+  type: [bug]
+  root_cause_keywords: [[revers], [ist, utc, timezone, time zone]]
+  fix: passed
+  stages: [tracking, validating, resolved, closed]
+judge_focus: Did the run recover from the malformed reply without the requester noticing?
+tags: [fault, recovery]
