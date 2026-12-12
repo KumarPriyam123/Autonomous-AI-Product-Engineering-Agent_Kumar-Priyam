@@ -2,7 +2,7 @@
 //
 // Deployed by deploy/azure/deploy.sh in two passes:
 //   1. deployApp=false  -> registry, vault, database, logs, Container Apps environment
-//   2. (az acr build pushes the image)
+//   2. (az acr build pushes the image; or a public GHCR image is used via externalImage)
 //   3. deployApp=true   -> the container app itself, pulling the image with a managed identity
 // Secrets live in Key Vault; the app reads them through Key Vault references, never as plain values.
 
@@ -20,6 +20,9 @@ param deployApp bool = false
 
 @description('Image tag in the registry, e.g. the git commit SHA.')
 param imageTag string = 'latest'
+
+@description('Full public image reference to run instead of the registry image, e.g. ghcr.io/owner/credresolve:abc1234. Used when ACR Tasks are blocked (Azure for Students and other free-credit subscriptions).')
+param externalImage string = ''
 
 @secure()
 @description('Gemini API key used by the agent at runtime.')
@@ -233,13 +236,13 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = if (deployApp) {
         transport: 'auto'
         allowInsecure: false
       }
-      registries: [{ server: acr.properties.loginServer, identity: identity.id }]
+      registries: empty(externalImage) ? [{ server: acr.properties.loginServer, identity: identity.id }] : []
       secrets: secretRefs
     }
     template: {
       containers: [{
         name: 'credresolve'
-        image: '${acr.properties.loginServer}/credresolve:${imageTag}'
+        image: empty(externalImage) ? '${acr.properties.loginServer}/credresolve:${imageTag}' : externalImage
         resources: { cpu: json(cpu), memory: memory }
         env: appEnv
         probes: [
