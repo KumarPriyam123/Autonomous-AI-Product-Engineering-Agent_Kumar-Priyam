@@ -2,6 +2,20 @@
 
 Updated every phase. Items marked *planned* are scheduled in [ROADMAP.md](ROADMAP.md).
 
+## As of Phase 7 (final)
+
+| Area | Limitation | Why / plan |
+| --- | --- | --- |
+| Live Gemini runs | No live run has happened yet: the build environment never had `GEMINI_API_KEY`. The committed EVAL_RESULTS.md is a **scripted** run (6 of 25 scenarios, no judge) and says so | Set the key, run `python -m evals run --mode live --report` (or *Live run* on `/evals`) and commit the result; expect prompt tuning after the first run |
+| Eval coverage | 19 of 25 scenarios only run live; keyword checks for root cause can miss a correct cause phrased in unexpected words (the judge is the backstop) | Add scripted replays for the variants that matter most; widen keyword groups when a live run shows a false fail |
+| Simulated requester | A cheap model role-playing from hidden facts can still over-share or drift; one run per scenario, so results are noisy | Run each scenario 3× and report the pass rate (`--only` makes this cheap); spot-check transcripts in the drawer |
+| Azure | The Bicep template compiles and the app was verified on PostgreSQL 16 locally, but nothing has been deployed to a subscription from this build environment (no Azure credentials) | Run `deploy/azure/deploy.sh` once; fix anything region- or subscription-specific (see DEPLOY_AZURE troubleshooting) |
+| Scaling | One replica by design: SSE fan-out, the agent run queue and the follow-up scheduler live in the API process | Redis (or Postgres LISTEN/NOTIFY) for events, a queue for runs, `SELECT ... FOR UPDATE SKIP LOCKED` for follow-ups |
+| Schema migrations | Tables are created on start-up; no Alembic yet | Add an Alembic baseline before the first schema change on a database with real data |
+| Docker image | Not rebuilt in this build environment (registry rate limit); CI builds it on every push | Watch the CI `docker` job on the PR |
+| Fix and eval artefacts on Azure | Saved patches and eval logs live on the container's disk and are lost on a new revision | Set `GITHUB_TOKEN` so fixes become real PRs; mount Azure Files if patches must persist |
+| Demo personas in production | The deployed app seeds demo users with a shared password, which is right for a review but not for real use | Replace with SSO (Entra ID) and remove `seed_on_startup` before real data |
+
 ## As of Phase 6
 
 | Area | Limitation | Why / plan |

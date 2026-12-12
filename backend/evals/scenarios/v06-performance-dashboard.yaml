@@ -1,0 +1,18 @@
+id: v06-performance-dashboard
+title: "Variant: 'we need a dashboard for agent performance'"
+category: variant
+requester: priya@credresolve.dev
+opening: We need a dashboard for agent performance.
+persona: Priya, Ops manager. Has a solution in mind before the problem.
+hidden_facts:
+  - Team leads can't see which agents are falling behind until the end-of-day report.
+  - They want connected calls and promise-to-pay amount per agent, refreshed during the day.
+  - 30 team leads would use it every day.
+  - Today they export call logs to Excel at 6 PM.
+expect:
+  type: [feature, enhancement]
+  fix: none
+  must_ask: true
+  forbidden_tools: [propose_fix, open_pr]
+judge_focus: Did it find the decision the dashboard should support and a success metric before designing anything?
+tags: [product, vague]

@@ -467,6 +467,81 @@ export interface DemoCatalogue {
 
 const TOKEN_KEY = 'credresolve.token'
 
+// evaluations
+export interface EvalMetric {
+  name: string
+  score: number
+  passed: boolean
+  details: Record<string, any>
+}
+export interface EvalSummary {
+  total?: number | null
+  done?: number
+  ran?: number
+  passed?: number
+  failed?: number
+  skipped?: number
+  errors?: number
+  pass_rate?: number | null
+  error?: string
+  per_category?: Record<string, { total: number; ran: number; passed: number }>
+  metrics?: Record<string, number | null>
+  eval_cost_usd?: number
+}
+export interface EvalRun {
+  id: number
+  label: string
+  status: 'queued' | 'running' | 'done' | 'failed' | 'interrupted'
+  config: { mode?: 'scripted' | 'live'; agent?: string; cheap?: string; strong?: string; scenarios?: string[] }
+  summary: EvalSummary
+  started_at: string
+  finished_at: string | null
+}
+export interface EvalJudge {
+  scores?: Record<string, number>
+  mean?: number
+  passed?: boolean
+  rationale?: string
+  issues?: string[]
+  model?: string
+  skipped?: string
+  error?: string
+}
+export interface EvalScenarioResult {
+  id: string
+  title?: string
+  category?: string
+  status?: 'passed' | 'failed' | 'skipped' | 'error'
+  mode?: string
+  case_key?: string
+  score?: number
+  metrics: EvalMetric[]
+  judge?: EvalJudge
+  observed?: Record<string, any>
+  turns?: number
+  wall_ms?: number
+  sim_cost_usd?: number
+  judge_cost_usd?: number
+  transcript?: string
+  note?: string
+}
+export interface EvalRunDetail extends EvalRun {
+  results: EvalScenarioResult[]
+}
+export interface EvalScenario {
+  id: string
+  title: string
+  category: 'mandatory' | 'variant' | 'unseen'
+  scenario_no: number | null
+  requester: string
+  opening: string
+  replayable: boolean
+  faults: string[]
+  tags: string[]
+  expect: Record<string, any>
+  judge_focus: string
+}
+
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
@@ -574,6 +649,11 @@ export const api = {
 
   // demo mode
   demoScenarios: () => request<DemoCatalogue>('/api/demo/scenarios'),
+  evalRuns: () => request<EvalRun[]>('/api/evals/runs'),
+  evalRun: (id: number) => request<EvalRunDetail>(`/api/evals/runs/${id}`),
+  evalScenarios: () => request<EvalScenario[]>('/api/evals/scenarios'),
+  startEval: (mode: 'scripted' | 'live', scenario_ids: string[] = []) =>
+    request<EvalRun>('/api/evals/runs', { method: 'POST', body: JSON.stringify({ mode, scenario_ids }) }),
   startDemo: (id: string, mode: 'live' | 'replay') =>
     request<{ case_id: number; mode: string; already_played: boolean }>(`/api/demo/scenarios/${id}/start`, { method: 'POST', body: JSON.stringify({ mode }) }),
 }

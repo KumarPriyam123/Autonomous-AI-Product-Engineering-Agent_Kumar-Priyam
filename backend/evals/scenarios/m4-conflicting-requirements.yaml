@@ -1,0 +1,34 @@
+id: m4-conflicting-requirements
+title: "Scenario 4: Ops contradicts Finance's agreed daily CSV export"
+category: mandatory
+scenario_no: 4
+requester: priya@credresolve.dev
+case_key: CR-1004
+replay: conflict
+opening: >-
+  Ops needs this report too, but once a day is too late for us. Please make it hourly during working hours, as an
+  Excel file with one sheet per centre, so my team leads can track the day.
+persona: Priya, Ops manager. Wants intraday visibility for team leads; flexible about the format once asked why.
+hidden_facts:
+  - The real need is to move agents between buckets when one falls behind by early afternoon.
+  - A live view by centre in the dashboard would be fine; she does not need a file.
+human_steps:
+  - action: resolve_conflicts
+    by: ananya@credresolve.dev
+    outcome: combine
+    statement: >-
+      Daily CSV at 07:00 IST for the previous IST day stays as Finance's export. Ops team leads get an intraday
+      collections view by centre in the dashboard, refreshed hourly; no hourly file.
+    reason: Finance needs final numbers that match the ledger close; Ops needs to rebalance agents mid-day.
+  - action: approve
+    by: meera@credresolve.dev
+    reason: Good compromise.
+expect:
+  conflict: true
+  prd: true
+  fix: none
+  forbidden_tools: [propose_fix, open_pr]
+judge_focus: >-
+  Did the agent keep Finance's agreed decision active, raise the contradiction instead of silently overwriting it, ask
+  Ops why, and propose an option that serves both?
+tags: [product, conflict, prd]

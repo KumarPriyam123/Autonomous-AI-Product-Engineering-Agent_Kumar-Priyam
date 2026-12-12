@@ -17,9 +17,9 @@ Each phase is built in its own session and ends with a pull request into `main`.
 | 2 | Agent core: orchestrator loop, context builder, intake and requirement gathering, classification with history | done |
 | 3 | Bug investigation and resolution: investigation tools, hypotheses, knowledge search, test runner, PRs, escalation | done |
 | 4 | Product requirement management: PRD, decisions, conflicts, approvals, tickets | done |
-| 5 | Ownership and learning: follow-ups, ticket tracking, validation and reopen, feedback to lessons, insights | next |
-| 6 | UI completion and polish across every screen | |
-| 7 | Evaluation framework, Azure deployment, final docs and demo script | |
+| 5 | Ownership and learning: follow-ups, ticket tracking, validation and reopen, feedback to lessons, insights | done |
+| 6 | UI completion and polish across every screen | done |
+| 7 | Evaluation framework, Azure deployment, final docs and demo script | done |
 
 ## Phase 2: agent core (done)
 
@@ -135,7 +135,15 @@ already in place from Phases 2 and 4, so they were kept as they were. Lessons ar
 - Home dashboard for each role (requester: my cases; PM: PRDs and conflicts; engineer: escalations and PRs).
 - Product tour or "demo mode" panel that starts each of the five scenarios with one click.
 
-## Phase 7: evaluation, deployment, docs
+## Phase 7: evaluation, deployment, docs (done)
+
+Status: built. `backend/evals/` with 25 scenarios (5 mandatory, 12 variants incl. injected faults, 8 unseen-style),
+live mode with a simulated requester and an LLM judge, scripted mode for CI, results on `/evals` and in
+`docs/EVAL_RESULTS.md`. Azure: `deploy/azure/main.bicep` + `deploy.sh` (Container Apps, PostgreSQL Flexible Server,
+Key Vault, ACR) and an OIDC GitHub Actions deploy job; guide in `docs/DEPLOY_AZURE.md`. Docs: demo script, live
+session playbook, eval method, final architecture, decisions 72-85 and limitations. Still to do with the key and a
+subscription: the first live eval run and the first deploy (see LIMITATIONS).
+
 
 - Eval framework (`backend/evals/`): ~25 YAML scenarios (5 mandatory + variants + unseen-style), simulated requester
   on the cheap model with hidden facts, deterministic metrics (classification accuracy, reclassification, root cause,

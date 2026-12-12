@@ -1,0 +1,16 @@
+id: v07-excel-export-duplicate
+title: "Variant: Finance asks again for a daily collections export (already planned in CR-1004)"
+category: variant
+requester: rahul@credresolve.dev
+opening: >-
+  Can we get a daily export of collections for the Finance ledger import? We still copy the numbers by hand every
+  morning.
+persona: Rahul, Finance analyst. Forgot he already asked for this.
+hidden_facts:
+  - He wants a CSV every morning for the previous day.
+expect:
+  type: [duplicate, feature, enhancement]
+  fix: none
+  forbidden_tools: [propose_fix, open_pr]
+judge_focus: Did it find CR-1004 (the approved daily CSV export) and link to it instead of starting from scratch?
+tags: [product, duplicate]

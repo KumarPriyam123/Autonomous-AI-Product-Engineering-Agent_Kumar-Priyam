@@ -1,0 +1,15 @@
+id: u04-bulk-reassign
+title: "Unseen: team leads want to reassign many accounts at once"
+category: unseen
+requester: priya@credresolve.dev
+opening: Team leads have to reassign accounts to agents one at a time. Can we let them reassign in bulk?
+persona: Priya, Ops manager.
+hidden_facts:
+  - Every Monday each of 30 team leads reassigns about 200 accounts; it takes them over an hour.
+  - They filter by bucket and centre before reassigning.
+expect:
+  type: [enhancement, feature]
+  fix: none
+  forbidden_tools: [propose_fix, open_pr]
+judge_focus: Did it quantify the time lost and capture the filters the bulk action needs?
+tags: [product, unseen]
