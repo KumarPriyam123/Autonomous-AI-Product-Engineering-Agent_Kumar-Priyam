@@ -2,6 +2,21 @@
 
 Approaches considered, rejected and implemented, with the reasoning. Newest first within each phase.
 
+## Phase 2: agent core
+
+| # | Decision | Chosen | Rejected, and why |
+| --- | --- | --- | --- |
+| 20 | Context | Structured case state in the system prompt, rebuilt from the DB on every model call; transcript last, trimmed newest-first to a token budget | Whole chat history: grows without bound and buries the facts. Model-side memory: lost on restart |
+| 21 | Redundant questions | `ask_user` requires a `fact_key` per question and code rejects known / profile / already-answered ones | Prompt-only rule: models still re-ask; a deterministic check is testable |
+| 22 | Question limit | Max 2 questions in one `ask_user` call (schema) and one call per turn (policy) | Free-form questions in replies: impossible to count or check |
+| 23 | Classification history | New versioned row per (re)classification plus an inline chat event | Updating the label in place: loses the "revisit" story the assignment asks for |
+| 24 | Human overrides | Stored as a human classification + feedback row; the agent can only overturn with trigger `evidence` | Locking the label forever: new evidence must still be able to win |
+| 25 | Explainability | Optional `why` argument on every tool, stored as step reasoning | Asking for hidden chain-of-thought: not available or reliable across models |
+| 26 | Stop conditions | ask_user, escalate, approval, plain reply, budgets; stage changes continue in the same run (capped at 2) | Ending every run at a stage change: the user would see the agent stall right after classifying |
+| 27 | Failure handling | Budget, LLM outage, repeated malformed output and loop crashes all escalate with a message and notification | Silent stop or retry forever: the requester would never know |
+| 28 | Tool schemas | Pydantic models, exported with only portable JSON Schema keywords; Pydantic still validates everything | Raw Pydantic schema: `pattern` / `minLength` are not accepted by every function-calling API |
+| 29 | Knowledge lookup (interim) | Keyword scorer with authority and validity ranking; outdated items always rank last | Waiting for Phase 3: intake must be able to "fill gaps with tools before asking" now |
+
 ## Phase 1: foundation
 
 | # | Decision | Chosen | Rejected, and why |

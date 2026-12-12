@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     max_steps_per_run: int = 12
     max_cost_usd_per_case: float = 1.50
 
+    # Context builder (agent/context.py)
+    context_token_budget: int = 12000
+    context_max_messages: int = 24
+
     # Sandbox + GitHub
     sandbox_dir: Path = REPO_ROOT / "sandbox" / "collectx"
     github_token: str = ""

@@ -28,6 +28,12 @@ class ToolContext:
     actor: User  # whose permissions the agent is acting with (requester of the case)
     run_id: int | None = None
     scratch: dict[str, Any] = field(default_factory=dict)  # per-run working memory
+    # Live events queued by tools; the orchestrator publishes them after the step commits
+    pending_events: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    end_turn: str = ""  # set by a tool (ask_user, escalate) to stop the run after this step
+
+    def emit(self, event: str, data: dict[str, Any]) -> None:
+        self.pending_events.append((event, data))
 
 
 @dataclass
@@ -61,7 +67,8 @@ class ToolDef:
         schema = self.args_model.model_json_schema()
         schema.pop("title", None)
         # Gemini accepts standard JSON Schema via parameters_json_schema; inline $defs for safety.
-        return ToolSpec(name=self.name, description=self.description, parameters=_inline_refs(schema))
+        return ToolSpec(name=self.name, description=self.description,
+                        parameters=_portable(_inline_refs(schema)))
 
 
 _REGISTRY: dict[str, ToolDef] = {}
@@ -93,6 +100,10 @@ class FaultInjected(RuntimeError):
     pass
 
 
+class ToolError(Exception):
+    """A tool refusing a call for a reason the model should read and act on (not a bug)."""
+
+
 def execute(ctx: ToolContext, name: str, raw_args: dict[str, Any],
             fault_check: Callable[[str], dict[str, Any] | None] | None = None) -> ToolOutcome:
     t = _REGISTRY.get(name)
@@ -113,6 +124,8 @@ def execute(ctx: ToolContext, name: str, raw_args: dict[str, Any],
                     raise FaultInjected(fault["error"])
         data = t.fn(ctx, args) or {}
         return ToolOutcome(True, data, latency_ms=int((time.perf_counter() - start) * 1000))
+    except ToolError as exc:
+        return ToolOutcome(False, {}, str(exc), latency_ms=int((time.perf_counter() - start) * 1000))
     except FaultInjected as exc:
         return ToolOutcome(False, {}, f"Tool failure (injected): {exc}",
                            latency_ms=int((time.perf_counter() - start) * 1000))
@@ -120,6 +133,25 @@ def execute(ctx: ToolContext, name: str, raw_args: dict[str, Any],
         traceback.print_exc()
         return ToolOutcome(False, {}, f"{type(exc).__name__}: {exc}",
                            latency_ms=int((time.perf_counter() - start) * 1000))
+
+
+# JSON Schema keywords every function-calling provider accepts. Others (pattern, minLength...)
+# are dropped from what the model sees; Pydantic still enforces them when the call is validated.
+_PORTABLE_KEYS = {"type", "description", "properties", "required", "items", "enum", "minimum", "maximum",
+                  "minItems", "maxItems", "anyOf", "format", "nullable"}
+
+
+def _portable(node: Any, in_properties: bool = False) -> Any:
+    if isinstance(node, dict):
+        if in_properties:  # keys are property names, not keywords
+            return {k: _portable(v) for k, v in node.items()}
+        out = {k: _portable(v, in_properties=(k == "properties")) for k, v in node.items() if k in _PORTABLE_KEYS}
+        if "enum" in out:
+            out["enum"] = [e for e in out["enum"] if e != ""] or out["enum"]
+        return out
+    if isinstance(node, list):
+        return [_portable(x) for x in node]
+    return node
 
 
 def _inline_refs(schema: dict[str, Any]) -> dict[str, Any]:

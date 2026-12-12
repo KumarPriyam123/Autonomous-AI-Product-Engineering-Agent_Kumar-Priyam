@@ -44,6 +44,11 @@ class MessageIn(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
 
 
+class ClassificationOverrideIn(BaseModel):
+    label: str = Field(pattern="^(bug|feature|enhancement|config|duplicate)$")
+    reason: str = Field(min_length=5, max_length=1000)
+
+
 class MessageOut(ORM):
     id: int
     case_id: int

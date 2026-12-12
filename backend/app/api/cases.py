@@ -9,18 +9,20 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from ..agent import actions
 from ..agent.dispatch import dispatch
 from ..core import audit, events
 from ..core.rbac import has_permission
 from ..core.security import CurrentUser, require
 from ..db import get_db
-from ..models import AgentStep, AuditLog, Case, CaseFact, CaseParticipant, Classification, Message, User
+from ..models import AgentStep, AuditLog, Case, CaseFact, CaseParticipant, Classification, Feedback, Message, User
 from ..schemas import (
     AuditOut,
     CaseCreateIn,
     CaseDetailOut,
     CaseSummaryOut,
     ClassificationOut,
+    ClassificationOverrideIn,
     FactOut,
     MessageIn,
     MessageOut,
@@ -109,6 +111,33 @@ def post_message(case_id: int, body: MessageIn, db: DB,
                    MessageOut.model_validate(msg).model_dump(mode="json"))
     dispatch(case.id, "message", message_id=msg.id)
     return msg
+
+
+@router.post("/{case_id}/classification/override", response_model=ClassificationOut, status_code=201)
+def override_classification(case_id: int, body: ClassificationOverrideIn, db: DB,
+                            user: Annotated[User, Depends(require("classification.override"))]) -> Classification:
+    """A PM or engineer corrects the agent. Stored as a human decision plus a feedback row; the agent re-plans."""
+    case = load_case(db, user, case_id)
+    if case.stage in ("closed", "resolved"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Reopen the case before changing its classification")
+    prev = actions.current_classification(db, case.id)
+    if prev and prev.label == body.label:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"The case is already classified as {body.label}")
+    pending: list[tuple[str, dict]] = []
+    row, prev = actions.classify(
+        db, case, label=body.label, confidence=1.0, rationale=body.reason, trigger="human_override",
+        decided_by="human", actor_name=user.name, actor_id=user.id,
+        emit=lambda ev, data: pending.append((ev, data)),
+    )
+    db.add(Feedback(case_id=case.id, target_type="classification", target_id=prev.id if prev else row.id,
+                    user_id=user.id, verdict="correction",
+                    correction=f"{prev.label if prev else 'unclassified'} -> {body.label}: {body.reason}"))
+    db.commit()
+    db.refresh(row)
+    for ev, data in pending:
+        events.publish(events.channel_for_case(case.id), ev, data)
+    dispatch(case.id, "override", classification_id=row.id)
+    return row
 
 
 @router.get("/{case_id}/steps", response_model=list[StepOut])
