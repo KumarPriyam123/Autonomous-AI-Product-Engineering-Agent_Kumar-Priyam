@@ -69,14 +69,22 @@ stages:
     - get_business_rule
     - query_db_readonly
     - find_similar_cases
+  # While a PRD waits for sign-off, new input is still captured: a contradiction becomes
+  # a conflict (which also blocks approval) instead of waiting silently.
   awaiting_approval:
-    - request_approval
+    - propose_decision
+    - raise_conflict
+    - update_prd
     - schedule_followup
+  # Requirements can change during delivery; the same rules apply (conflicts, re-approval).
   tracking:
+    - propose_decision
+    - raise_conflict
+    - update_prd
+    - request_approval
     - create_ticket
     - update_ticket
     - schedule_followup
-    - request_approval
   validating:
     - schedule_followup
     - close_case
@@ -104,7 +112,9 @@ tools:
   close_case:
     approval: none
   create_ticket:
-    approval: none
+    approval: none          # the code refuses tickets without an approved PRD and with open conflicts
+  raise_conflict:
+    approval: none          # raising is safe; only a PM or approver can resolve (API, not a tool)
   query_db_readonly:
     max_rows: 200
     masked_columns: [phone, customer_name, email, pan]

@@ -20,7 +20,7 @@ from ..config import get_settings
 from ..knowledge import search as ksearch
 from ..llm.base import Turn
 from ..models import Case, CaseFact, Evidence, FixAttempt, Hypothesis, Message, User
-from . import prompts
+from . import product, prompts
 from .actions import current_classification
 
 
@@ -90,6 +90,7 @@ def state_block(db: Session, case: Case, *, max_facts: int = 40) -> str:
         parts.append("(none recorded yet)")
 
     parts += investigation_block(db, case)
+    parts += product.state_lines(db, case)
 
     parts += ["", "Requester profile (already known: never ask for these):", _requester_block(case.requester)]
 
@@ -153,6 +154,11 @@ def _render_message(m: Message) -> tuple[str, str]:
         if kind == "classification":
             who = meta.get("actor_name") or meta.get("decided_by", "agent")
             text += f" (by {who}, trigger {meta.get('trigger')}): {meta.get('rationale', '')}"
+        elif kind == "conflict_resolved":
+            text += f" Decision now agreed on {meta.get('topic')}: \"{meta.get('statement', '')}\". " \
+                    f"Reason: {meta.get('rationale', '')}"
+        elif kind == "approval_decided" and meta.get("reason"):
+            text += f" Reason: {meta.get('reason')}"
         return "user", text
     who = m.author
     label = f"{who.name} ({who.role}, {who.team})" if who else "user"

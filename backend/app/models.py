@@ -281,6 +281,8 @@ class Decision(Base):
     statement: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), default="proposed")  # proposed | agreed | superseded | rejected
     source_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    # The message where a person stated it (None = suggested by the agent, so it stays "proposed")
+    source_message_id: Mapped[int | None] = mapped_column(ForeignKey("messages.id"), nullable=True)
     approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     supersedes_id: Mapped[int | None] = mapped_column(ForeignKey("decisions.id"), nullable=True)
     rationale: Mapped[str] = mapped_column(Text, default="")
@@ -296,9 +298,13 @@ class Conflict(Base):
     decision_a_id: Mapped[int] = mapped_column(ForeignKey("decisions.id"))
     decision_b_id: Mapped[int] = mapped_column(ForeignKey("decisions.id"))
     summary: Mapped[str] = mapped_column(Text, default="")
+    suggestion: Mapped[str] = mapped_column(Text, default="")  # the agent's proposed way out (an alternative)
     status: Mapped[str] = mapped_column(String(16), default="open")  # open | resolved
-    resolution: Mapped[str] = mapped_column(Text, default="")
+    outcome: Mapped[str] = mapped_column(String(16), default="")  # keep_existing | accept_new | combine
+    resolution: Mapped[str] = mapped_column(Text, default="")  # the decider's rationale
+    winning_decision_id: Mapped[int | None] = mapped_column(ForeignKey("decisions.id"), nullable=True)
     resolved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -330,7 +336,8 @@ class Ticket(Base):
     acceptance_criteria: Mapped[list[str]] = mapped_column(JSON, default=list)
     status: Mapped[str] = mapped_column(String(16), default="todo")  # todo | in_progress | blocked | in_review | done
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
-    depends_on: Mapped[list[int]] = mapped_column(JSON, default=list)
+    depends_on: Mapped[list[int]] = mapped_column(JSON, default=list)  # ticket ids
+    prd_id: Mapped[int | None] = mapped_column(ForeignKey("prds.id"), nullable=True)  # the approved PRD it implements
     external_ref: Mapped[str] = mapped_column(String(200), default="")  # Jira/Linear/GitHub link
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

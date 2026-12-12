@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..agent import actions
@@ -52,8 +52,7 @@ DB = Annotated[Session, Depends(get_db)]
 
 
 def _next_key(db: Session) -> str:
-    n = db.execute(select(func.count(Case.id))).scalar() or 0
-    return f"CR-{1001 + n}"
+    return actions.next_case_key(db)
 
 
 def can_view(db: Session, user: User, case: Case) -> bool:

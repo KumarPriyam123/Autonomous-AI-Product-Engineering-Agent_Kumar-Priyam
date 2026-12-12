@@ -207,3 +207,111 @@ class FaultIn(BaseModel):
     name: str
     enabled: bool
     params: dict[str, Any] | None = None
+
+
+# ------------------------------------------------------------------ product (PRD, decisions, conflicts)
+class UserRef(BaseModel):
+    id: int
+    name: str
+    role: str
+    team: str
+    avatar_color: str
+
+
+class DecisionOut(ORM):
+    id: int
+    topic: str
+    statement: str
+    status: str
+    source_user: UserRef | None = None
+    source_message_id: int | None
+    approved_by: UserRef | None = None
+    supersedes_id: int | None
+    rationale: str
+    created_at: datetime
+
+
+class PrdOut(ORM):
+    id: int
+    version: int
+    title: str
+    body: dict[str, Any]
+    status: str
+    approved_by: UserRef | None = None
+    approved_at: datetime | None
+    created_at: datetime
+
+
+class ConflictOut(ORM):
+    id: int
+    case_id: int
+    topic: str
+    summary: str
+    suggestion: str
+    status: str
+    outcome: str
+    resolution: str
+    existing: DecisionOut
+    incoming: DecisionOut
+    winning: DecisionOut | None = None
+    resolved_by: UserRef | None = None
+    resolved_at: datetime | None
+    created_at: datetime
+    case_key: str = ""
+    case_title: str = ""
+
+
+class ApprovalOut(ORM):
+    id: int
+    case_id: int
+    kind: str
+    title: str
+    details: dict[str, Any]
+    requested_from_role: str
+    status: str
+    decided_by: UserRef | None = None
+    reason: str
+    created_at: datetime
+    decided_at: datetime | None
+    case_key: str = ""
+    case_title: str = ""
+    requester: UserRef | None = None
+    can_decide: bool = False
+    prd: PrdOut | None = None
+
+
+class TicketOut(ORM):
+    id: int
+    key: str
+    title: str
+    description: str
+    acceptance_criteria: list[str]
+    status: str
+    depends_on: list[str] = []
+    prd_version: int | None = None
+    created_at: datetime
+
+
+class ProductOut(BaseModel):
+    prds: list[PrdOut]
+    decisions: list[DecisionOut]
+    conflicts: list[ConflictOut]
+    approvals: list[ApprovalOut]
+    tickets: list[TicketOut]
+
+
+class PrdDiffOut(BaseModel):
+    from_version: int
+    to_version: int
+    sections: list[dict[str, Any]]
+
+
+class ConflictResolveIn(BaseModel):
+    outcome: str = Field(pattern="^(keep_existing|accept_new|combine)$")
+    rationale: str = Field(min_length=5, max_length=1500)
+    statement: str = Field(default="", max_length=600)
+
+
+class ApprovalDecideIn(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+    reason: str = Field(default="", max_length=1500)

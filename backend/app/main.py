@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .api import auth, cases, system
+from .api import auth, cases, product, system
 from .config import get_settings
 from .core import events
 from .db import init_db
@@ -38,6 +38,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(auth.router)
     app.include_router(cases.router)
+    app.include_router(product.router)
     app.include_router(system.router)
 
     dist = s.frontend_dist
