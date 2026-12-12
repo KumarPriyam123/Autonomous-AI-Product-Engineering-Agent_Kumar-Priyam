@@ -13,11 +13,12 @@ interface NavItem {
   icon: typeof Inbox
   permission?: string
   soon?: boolean
+  badge?: 'inbox'
 }
 
 const NAV: NavItem[] = [
   { to: '/cases', label: 'Cases', icon: Inbox },
-  { to: '/approvals', label: 'Approvals', icon: CheckSquare, soon: true },
+  { to: '/approvals', label: 'Approvals', icon: CheckSquare, badge: 'inbox' },
   { to: '/tickets', label: 'Tickets', icon: Ticket, soon: true },
   { to: '/knowledge', label: 'Knowledge', icon: BookOpen, permission: 'knowledge.read' },
   { to: '/insights', label: 'Insights', icon: LayoutDashboard, permission: 'metrics.read', soon: true },
@@ -29,6 +30,7 @@ export default function AppShell() {
   const { user, logout, can } = useAuth()
   const navigate = useNavigate()
   const { data: health } = useQuery({ queryKey: ['health'], queryFn: api.health, staleTime: 60_000 })
+  const { data: inbox } = useQuery({ queryKey: ['inbox'], queryFn: api.inbox, refetchInterval: 20_000, enabled: !!user })
   if (!user) return null
 
   return (
@@ -58,6 +60,11 @@ export default function AppShell() {
               <n.icon className="h-4 w-4" />
               <span className="flex-1">{n.label}</span>
               {n.soon && <span className="rounded bg-white/[0.05] px-1.5 text-[10px] font-medium text-fg-subtle">soon</span>}
+              {n.badge === 'inbox' && !!inbox?.total && (
+                <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-warn/90 px-1 font-mono text-[10.5px] font-semibold text-black" aria-label={`${inbox.total} waiting`}>
+                  {inbox.total}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

@@ -27,7 +27,7 @@ export interface AgentQuestion {
 
 /** Structured meta on messages. `kind` decides how the chat renders the message. */
 export interface MessageMeta {
-  kind?: 'question' | 'reply' | 'classification' | 'escalation' | 'approval_requested' | 'finding' | 'pr' | 'ack' | string
+  kind?: 'question' | 'reply' | 'classification' | 'escalation' | 'approval_requested' | 'approval_decided' | 'finding' | 'pr' | 'conflict' | 'conflict_resolved' | 'ticket' | 'ack' | string
   questions?: AgentQuestion[]
   // classification events
   label?: string
@@ -218,6 +218,132 @@ export interface Platform {
   budgets: Record<string, number>
 }
 
+/* ------------------------------------------------------------------ product (PRD, decisions, conflicts) */
+export interface UserRef {
+  id: number
+  name: string
+  role: Role
+  team: string
+  avatar_color: string
+}
+
+export interface Decision {
+  id: number
+  topic: string
+  statement: string
+  status: 'proposed' | 'agreed' | 'superseded' | 'rejected' | string
+  source_user: UserRef | null
+  source_message_id: number | null
+  approved_by: UserRef | null
+  supersedes_id: number | null
+  rationale: string
+  created_at: string
+}
+
+export interface PrdItem {
+  decision_id: number
+  topic: string
+  statement: string
+  source: string
+  rationale?: string
+}
+
+export interface PrdBody {
+  problem?: string
+  affected_users?: string
+  current_workaround?: string
+  impact?: string
+  success_metrics?: string[]
+  requirements?: PrdItem[]
+  proposed?: PrdItem[]
+  conflicts?: { conflict_id: number; topic: string; agreed: string; agreed_by: string; incoming: string; incoming_by: string; suggestion: string }[]
+  alternatives?: { option: string; tradeoffs?: string; recommended?: boolean }[]
+  existing_capabilities?: string[]
+  acceptance_criteria?: string[]
+  edge_cases?: string[]
+  dependencies?: string[]
+  open_questions?: string[]
+  out_of_scope?: string[]
+  change_summary?: string
+  requirements_changed_since_approval?: boolean | null
+}
+
+export interface Prd {
+  id: number
+  version: number
+  title: string
+  body: PrdBody
+  status: 'draft' | 'in_review' | 'approved' | 'superseded' | 'changes_requested' | string
+  approved_by: UserRef | null
+  approved_at: string | null
+  created_at: string
+}
+
+export interface Conflict {
+  id: number
+  case_id: number
+  topic: string
+  summary: string
+  suggestion: string
+  status: 'open' | 'resolved'
+  outcome: '' | 'keep_existing' | 'accept_new' | 'combine'
+  resolution: string
+  existing: Decision
+  incoming: Decision
+  winning: Decision | null
+  resolved_by: UserRef | null
+  resolved_at: string | null
+  created_at: string
+  case_key: string
+  case_title: string
+}
+
+export interface Approval {
+  id: number
+  case_id: number
+  kind: string
+  title: string
+  details: { prd_id?: number; version?: number; summary?: string; tool?: string; why?: string; [k: string]: unknown }
+  requested_from_role: Role
+  status: 'pending' | 'approved' | 'rejected' | 'expired'
+  decided_by: UserRef | null
+  reason: string
+  created_at: string
+  decided_at: string | null
+  case_key: string
+  case_title: string
+  requester: UserRef | null
+  can_decide: boolean
+  prd: Prd | null
+}
+
+export interface Ticket {
+  id: number
+  key: string
+  title: string
+  description: string
+  acceptance_criteria: string[]
+  status: string
+  depends_on: string[]
+  prd_version: number | null
+  created_at: string
+}
+
+export interface Product {
+  prds: Prd[]
+  decisions: Decision[]
+  conflicts: Conflict[]
+  approvals: Approval[]
+  tickets: Ticket[]
+}
+
+export interface PrdDiffSection {
+  key: string
+  title: string
+  changed: boolean
+  lines: { op: 'same' | 'added' | 'removed'; text: string }[]
+}
+
 const TOKEN_KEY = 'credresolve.token'
 
 export const tokenStore = {
@@ -277,6 +403,19 @@ export const api = {
   timeline: (id: number) => request<AuditEntry[]>(`/api/cases/${id}/timeline`),
   investigation: (id: number) => request<Investigation>(`/api/cases/${id}/investigation`),
 
+  product: (id: number) => request<Product>(`/api/cases/${id}/product`),
+  prdDiff: (id: number, from: number, to: number) =>
+    request<{ from_version: number; to_version: number; sections: PrdDiffSection[] }>(
+      `/api/cases/${id}/prd/diff?from_version=${from}&to_version=${to}`,
+    ),
+  conflicts: (state: 'open' | 'resolved' | 'all' = 'open') => request<Conflict[]>(`/api/conflicts?state=${state}`),
+  resolveConflict: (id: number, outcome: string, rationale: string, statement = '') =>
+    request<Conflict>(`/api/conflicts/${id}/resolve`, { method: 'POST', body: JSON.stringify({ outcome, rationale, statement }) }),
+  approvals: (state: 'pending' | 'approved' | 'rejected' | 'all' = 'pending') => request<Approval[]>(`/api/approvals?state=${state}`),
+  decideApproval: (id: number, decision: 'approve' | 'reject', reason: string) =>
+    request<Approval>(`/api/approvals/${id}/decide`, { method: 'POST', body: JSON.stringify({ decision, reason }) }),
+  inbox: () => request<{ approvals: number; conflicts: number; total: number }>('/api/inbox/summary'),
+
   knowledge: (kind?: string) => request<KnowledgeItem[]>(`/api/knowledge${kind ? `?kind=${kind}` : ''}`),
   faults: () => request<Fault[]>('/api/faults'),
   setFault: (name: string, enabled: boolean) =>
@@ -291,7 +430,7 @@ export function subscribeCase(
 ): () => void {
   const token = tokenStore.get()
   const es = new EventSource(`/api/cases/${caseId}/stream?access_token=${encodeURIComponent(token ?? '')}`)
-  const events = ['message.created', 'run.started', 'run.finished', 'step', 'case.updated', 'classification', 'evidence', 'hypothesis', 'fix_attempt']
+  const events = ['message.created', 'run.started', 'run.finished', 'step', 'case.updated', 'classification', 'evidence', 'hypothesis', 'fix_attempt', 'product']
   for (const name of events) {
     es.addEventListener(name, (e) => {
       try {

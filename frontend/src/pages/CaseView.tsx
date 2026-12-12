@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Activity, ArrowLeft, ArrowUp, CircleDollarSign, Fingerprint, History, ListChecks, MessagesSquare, Microscope, PencilLine, UserRound } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowUp, CircleDollarSign, FileText, Fingerprint, History, ListChecks, MessagesSquare, Microscope, PencilLine, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Link, useParams } from 'react-router-dom'
@@ -8,6 +8,7 @@ import remarkGfm from 'remark-gfm'
 import { toast } from 'sonner'
 import { ActivityTimeline, ClassificationEvent, ConfidenceMeter, EscalationNote, FindingCard, LiveStatus, PrCard, QuestionCard, TRIGGER_LABEL } from '@/components/agent'
 import { InvestigationView } from '@/components/investigation'
+import { ApprovalRequestCard, ConflictChatCard, hasProduct, ProductEvent, productCounts, ProductView } from '@/components/product'
 import { AgentAvatar, Avatar, Badge, Button, EmptyState, Kbd, SectionLabel, Skeleton, stageTone, Textarea, typeTone } from '@/components/ui'
 import { api, subscribeCase, type CaseDetail, type Investigation, type Message } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -20,10 +21,14 @@ export default function CaseView() {
   const qc = useQueryClient()
   const { data: c, isLoading } = useQuery({ queryKey: ['case', id], queryFn: () => api.case(id), refetchInterval: 15000 })
   const [tab, setTab] = useState<Tab>('overview')
-  const [view, setView] = useState<'chat' | 'investigation'>('chat')
+  const [view, setView] = useState<'chat' | 'investigation' | 'product'>('chat')
   const [focus, setFocus] = useState<number | null>(null)
   const { data: inv } = useQuery({ queryKey: ['investigation', id], queryFn: () => api.investigation(id) })
+  const { data: prod } = useQuery({ queryKey: ['product', id], queryFn: () => api.product(id) })
   const counts = investigationCounts(inv)
+  const showProduct = hasProduct(prod) || ['feature', 'enhancement'].includes(c?.type ?? '')
+  // A product case can query data too; that alone doesn't make it an investigation.
+  const showInvestigation = ['bug', 'config'].includes(c?.type ?? '') || counts.hypotheses + counts.attempts > 0 || (counts.any && !showProduct)
   const showEvidence = useCallback((evidenceId: number | null) => {
     if (evidenceId !== null) setView('investigation')
     setFocus(evidenceId)
@@ -35,6 +40,7 @@ export default function CaseView() {
       qc.invalidateQueries({ queryKey: ['case', id] })
       if (event === 'step' || event.startsWith('run.')) qc.invalidateQueries({ queryKey: ['steps', id] })
       if (['evidence', 'hypothesis', 'fix_attempt', 'run.finished'].includes(event)) qc.invalidateQueries({ queryKey: ['investigation', id] })
+      if (['product', 'run.finished', 'case.updated'].includes(event)) qc.invalidateQueries({ queryKey: ['product', id] })
       qc.invalidateQueries({ queryKey: ['timeline', id] })
     })
   }, [id, qc])
@@ -74,12 +80,13 @@ export default function CaseView() {
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="flex min-h-0 min-w-0 flex-col">
-          {(counts.any || ['bug', 'config'].includes(c.type)) && (
+          {(showInvestigation || showProduct) && (
             <div className="flex items-center gap-1 border-b border-line px-4 py-1.5" role="tablist" aria-label="Case view">
               {([
-                ['chat', 'Conversation', MessagesSquare, null],
-                ['investigation', 'Investigation', Microscope, counts.any ? `${counts.evidence} evidence · ${counts.hypotheses} hypotheses${counts.attempts ? ` · ${counts.attempts} fix${counts.attempts > 1 ? 'es' : ''}` : ''}` : null],
-              ] as const).map(([k, label, Icon, meta]) => (
+                ['chat', 'Conversation', MessagesSquare, null, true],
+                ['investigation', 'Investigation', Microscope, counts.any ? `${counts.evidence} evidence · ${counts.hypotheses} hypotheses${counts.attempts ? ` · ${counts.attempts} fix${counts.attempts > 1 ? 'es' : ''}` : ''}` : null, showInvestigation],
+                ['product', 'Product', FileText, productCounts(prod), showProduct],
+              ] as const).filter((t) => t[4]).map(([k, label, Icon, meta]) => (
                 <button
                   key={k}
                   role="tab"
@@ -98,7 +105,11 @@ export default function CaseView() {
             </div>
           )}
           {view === 'chat' ? (
-            <Conversation c={c} onEvidence={showEvidence} onInvestigation={() => setView('investigation')} />
+            <Conversation c={c} onEvidence={showEvidence} onInvestigation={() => setView('investigation')} onProduct={() => setView('product')} />
+          ) : view === 'product' ? (
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <ProductView caseId={c.id} product={prod} onOpenChat={() => setView('chat')} />
+            </div>
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto">
               <InvestigationView inv={inv} focus={focus} onFocus={showEvidence} />
@@ -138,7 +149,7 @@ export default function CaseView() {
 }
 
 /* ---------------------------------------------------------------- conversation */
-function Conversation({ c, onEvidence, onInvestigation }: { c: CaseDetail; onEvidence: (id: number) => void; onInvestigation: () => void }) {
+function Conversation({ c, onEvidence, onInvestigation, onProduct }: { c: CaseDetail; onEvidence: (id: number) => void; onInvestigation: () => void; onProduct: () => void }) {
   const { user } = useAuth()
   const qc = useQueryClient()
   const [text, setText] = useState('')
@@ -190,6 +201,9 @@ function Conversation({ c, onEvidence, onInvestigation }: { c: CaseDetail; onEvi
               if (m.author_type === 'agent' && kind === 'escalation') return <EscalationNote key={m.id} m={m} />
               if (m.author_type === 'agent' && kind === 'finding') return <FindingCard key={m.id} m={m} onEvidence={onEvidence} />
               if (m.author_type === 'agent' && kind === 'pr') return <PrCard key={m.id} m={m} onOpen={onInvestigation} />
+              if (m.author_type === 'agent' && kind === 'conflict') return <ConflictChatCard key={m.id} m={m} onOpen={onProduct} />
+              if (m.author_type === 'agent' && kind === 'approval_requested') return <ApprovalRequestCard key={m.id} m={m} onOpen={onProduct} />
+              if (m.author_type === 'system' && ['conflict_resolved', 'approval_decided', 'ticket'].includes(kind ?? '')) return <ProductEvent key={m.id} m={m} />
               return <Bubble key={m.id} m={m} mine={m.author_id === user?.id} />
             })}
           </AnimatePresence>
