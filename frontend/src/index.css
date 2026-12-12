@@ -17,7 +17,7 @@
   --color-line-strong: rgb(255 255 255 / 0.12);
   --color-fg: #ededf2;
   --color-fg-muted: #a1a1b3;
-  --color-fg-subtle: #6b6b80;
+  --color-fg-subtle: #83839a; /* 4.6:1+ on every surface (WCAG AA) */
 
   --color-brand: #8b7bff;
   --color-brand-2: #2dd4bf;

@@ -427,7 +427,7 @@ export function NotificationBell() {
         <motion.div
           initial={{ opacity: 0, y: -4, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          className="absolute left-0 top-10 z-50 w-[380px] overflow-hidden rounded-2xl border border-line-strong bg-surface-2 shadow-[0_24px_64px_-16px_rgb(0_0_0/0.8)]"
+          className="absolute left-0 top-10 z-50 w-[380px] overflow-hidden rounded-2xl max-md:fixed max-md:inset-x-3 max-md:top-14 max-md:w-auto border border-line-strong bg-surface-2 shadow-[0_24px_64px_-16px_rgb(0_0_0/0.8)]"
           role="dialog"
           aria-label="Notifications"
         >

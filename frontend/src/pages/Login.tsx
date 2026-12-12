@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { ArrowRight, Bug, CheckCircle2, Database, FileSearch, FileText, GitPullRequest, KeyRound, ScrollText, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowRight, PlayCircle, Bug, CheckCircle2, Database, FileSearch, FileText, GitPullRequest, KeyRound, ScrollText, ShieldCheck, Sparkles } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -33,7 +33,7 @@ export default function Login() {
     setBusy(e)
     try {
       await login(e, p)
-      navigate('/cases')
+      navigate('/home')
     } catch (err) {
       toast.error((err as Error).message)
     } finally {
@@ -115,7 +115,13 @@ export default function Login() {
               </form>
             )}
           </div>
-          <p className="mt-8 text-[12px] text-fg-subtle">Demo accounts share the password <code className="font-mono text-fg-muted">{DEMO_PASSWORD}</code>.</p>
+          <div className="mt-8 flex items-start gap-2.5 rounded-xl border border-brand/20 bg-brand/[0.06] px-3.5 py-3 text-[12.5px] leading-relaxed text-fg-muted">
+            <PlayCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" />
+            <span>
+              <span className="font-medium text-fg">Reviewing?</span> Pick any persona, then open <span className="font-medium text-fg">Demo scenarios</span> to run each of the five scenarios with one click. Platform Admin can also inject faults.
+            </span>
+          </div>
+          <p className="mt-4 text-[12px] text-fg-subtle">Demo accounts share the password <code className="font-mono text-fg-muted">{DEMO_PASSWORD}</code>.</p>
         </div>
       </section>
     </div>

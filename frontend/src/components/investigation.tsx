@@ -56,24 +56,13 @@ export function InvestigationView({ inv, focus, onFocus }: { inv: Investigation 
     )
   const confirmed = hypotheses.filter((h) => h.status === 'confirmed').length
   const pr = fixes.find((f) => f.status === 'pr_open' || f.status === 'pr_local')
-  return (
-    <div className="mx-auto max-w-[1040px] space-y-8 px-6 py-7">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Stat icon={<Lightbulb className="h-4 w-4" />} label="Hypotheses" value={`${confirmed}/${hypotheses.length}`} hint="confirmed" />
-        <Stat icon={<Microscope className="h-4 w-4" />} label="Evidence" value={String(evidence.length)} hint="items collected" />
-        <Stat icon={<Wrench className="h-4 w-4" />} label="Fix attempts" value={`${fixes.length}/${inv.max_fix_attempts}`} hint="limit from policy" tone={fixes.length >= inv.max_fix_attempts && !pr ? 'danger' : undefined} />
-        <Stat
-          icon={<GitPullRequest className="h-4 w-4" />}
-          label="Pull request"
-          value={pr ? (pr.pr_url ? 'Open' : 'Patch saved') : '—'}
-          hint={pr ? `attempt ${pr.attempt_no}` : 'none yet'}
-          tone={pr ? 'ok' : undefined}
-        />
-      </div>
-
+  // Wide containers (inspector collapsed, big screens) put evidence side by side with the
+  // reasoning, so clicking an evidence chip on a hypothesis highlights it without losing your place.
+  const reasoning = (
+    <>
       {hypotheses.length > 0 && (
         <Section title="Hypotheses" subtitle="Competing explanations, each tested against evidence">
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3 @3xl:grid-cols-2 @5xl:grid-cols-1">
             {hypotheses.map((h) => (
               <HypothesisCard key={h.id} h={h} onEvidence={onFocus} />
             ))}
@@ -90,16 +79,39 @@ export function InvestigationView({ inv, focus, onFocus }: { inv: Investigation 
           </div>
         </Section>
       )}
+    </>
+  )
+  return (
+    <div className="@container">
+      <div className="mx-auto max-w-[1040px] space-y-8 px-4 py-7 sm:px-6 @5xl:max-w-[1560px]">
+        <div className="grid grid-cols-2 gap-2.5 @2xl:grid-cols-4">
+          <Stat icon={<Lightbulb className="h-4 w-4" />} label="Hypotheses" value={`${confirmed}/${hypotheses.length}`} hint="confirmed" />
+          <Stat icon={<Microscope className="h-4 w-4" />} label="Evidence" value={String(evidence.length)} hint="items collected" />
+          <Stat icon={<Wrench className="h-4 w-4" />} label="Fix attempts" value={`${fixes.length}/${inv.max_fix_attempts}`} hint="limit from policy" tone={fixes.length >= inv.max_fix_attempts && !pr ? 'danger' : undefined} />
+          <Stat
+            icon={<GitPullRequest className="h-4 w-4" />}
+            label="Pull request"
+            value={pr ? (pr.pr_url ? 'Open' : 'Patch saved') : '—'}
+            hint={pr ? `attempt ${pr.attempt_no}` : 'none yet'}
+            tone={pr ? 'ok' : undefined}
+          />
+        </div>
 
-      {evidence.length > 0 && (
-        <Section title="Evidence" subtitle="Everything the agent looked at, read-only, in order">
-          <div className="space-y-2">
-            {evidence.map((e) => (
-              <EvidenceCard key={e.id} e={e} focused={focus === e.id} onClose={() => onFocus(null)} />
-            ))}
-          </div>
-        </Section>
-      )}
+        <div className="grid gap-8 @5xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @5xl:items-start">
+          <div className="min-w-0 space-y-8">{reasoning}</div>
+          {evidence.length > 0 && (
+            <div className="min-w-0 @5xl:sticky @5xl:top-4">
+              <Section title="Evidence" subtitle="Everything the agent looked at, read-only, in order">
+                <div className="space-y-2 @5xl:max-h-[calc(100vh-15rem)] @5xl:overflow-y-auto @5xl:pr-1">
+                  {evidence.map((e) => (
+                    <EvidenceCard key={e.id} e={e} focused={focus === e.id} onClose={() => onFocus(null)} />
+                  ))}
+                </div>
+              </Section>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

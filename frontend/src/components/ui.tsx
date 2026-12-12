@@ -1,5 +1,6 @@
-import { Loader2 } from 'lucide-react'
-import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { AlertTriangle, Loader2, RotateCw } from 'lucide-react'
+import { Component, forwardRef, useId, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { Link } from 'react-router-dom'
 import { cn, initials } from '@/lib/utils'
 
 /* ------------------------------------------------------------------ Button */
@@ -183,16 +184,18 @@ export function AgentAvatar({ size = 32, thinking }: { size?: number; thinking?:
 
 /* ------------------------------------------------------------------ Logo */
 export function Logo({ size = 28 }: { size?: number }) {
+  // Unique gradient id per instance: a shared id breaks when the first copy sits in a hidden element.
+  const id = `cr-g-${useId().replace(/:/g, '')}`
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden>
       <defs>
-        <linearGradient id="cr-g" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#a99dff" />
           <stop offset="1" stopColor="#2dd4bf" />
         </linearGradient>
       </defs>
-      <path d="M22 9.5a9 9 0 1 0 0 13" stroke="url(#cr-g)" strokeWidth="3.4" strokeLinecap="round" />
-      <circle cx="22.6" cy="16" r="2.6" fill="url(#cr-g)" />
+      <path d="M22 9.5a9 9 0 1 0 0 13" stroke={`url(#${id})`} strokeWidth="3.4" strokeLinecap="round" />
+      <circle cx="22.6" cy="16" r="2.6" fill={`url(#${id})`} />
     </svg>
   )
 }
@@ -242,11 +245,13 @@ export function SectionLabel({ children }: { children: ReactNode }) {
   return <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">{children}</div>
 }
 
-export function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+export function Switch({ checked, onChange, disabled, label }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label?: string }) {
   return (
     <button
+      type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
@@ -261,5 +266,75 @@ export function Switch({ checked, onChange, disabled }: { checked: boolean; onCh
         )}
       />
     </button>
+  )
+}
+
+/* ------------------------------------------------------------------ Errors */
+export function ErrorState({ error, onRetry, compact }: { error: unknown; onRetry?: () => void; compact?: boolean }) {
+  const msg = error instanceof Error ? error.message : 'Something went wrong.'
+  const status = (error as { status?: number } | null)?.status
+  const title = status === 403 ? 'You don’t have access to this' : status === 404 ? 'Not found' : 'Couldn’t load this'
+  return (
+    <div role="alert" className={cn('flex flex-col items-center justify-center px-6 text-center', compact ? 'py-6' : 'py-16')}>
+      <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-danger/25 bg-danger/10 text-danger">
+        <AlertTriangle className="h-5 w-5" />
+      </div>
+      <h3 className="text-[15px] font-semibold">{title}</h3>
+      <p className="mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-fg-subtle">{msg}</p>
+      {onRetry && status !== 403 && status !== 404 && (
+        <Button variant="outline" size="sm" className="mt-5" icon={<RotateCw className="h-3.5 w-3.5" />} onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
+  )
+}
+
+/** Last line of defence: a render error shows a calm card instead of a blank page. Key it by route to reset. */
+export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null }
+  static getDerivedStateFromError(error: Error) {
+    return { error }
+  }
+  render() {
+    if (this.state.error)
+      return (
+        <div className="grid h-full place-items-center">
+          <ErrorState error={new Error('This screen hit an unexpected error. Your data is safe; reload to continue.')} onRetry={() => window.location.reload()} />
+        </div>
+      )
+    return this.props.children
+  }
+}
+
+/* ------------------------------------------------------------------ Tiles */
+export function StatTile({ icon, label, value, sub, tone, to }: { icon?: ReactNode; label: string; value: ReactNode; sub?: ReactNode; tone?: 'warn' | 'danger' | 'ok' | 'brand'; to?: string }) {
+  const body = (
+    <>
+      <div className="flex items-center gap-1.5 text-[12px] text-fg-subtle">
+        {icon}
+        {label}
+      </div>
+      <div
+        className={cn(
+          'mt-2 font-mono text-[26px] font-semibold leading-none tracking-tight',
+          tone === 'warn' && 'text-warn',
+          tone === 'danger' && 'text-danger',
+          tone === 'ok' && 'text-ok',
+          tone === 'brand' && 'text-brand-ink',
+        )}
+      >
+        {value}
+      </div>
+      {sub && <div className="mt-2 text-[12px] leading-snug text-fg-subtle">{sub}</div>}
+    </>
+  )
+  const cls = 'block rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]'
+  return to ? (
+    <Link to={to} className={cn(cls, 'transition-colors hover:border-line-strong hover:bg-surface-2')}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
   )
 }
