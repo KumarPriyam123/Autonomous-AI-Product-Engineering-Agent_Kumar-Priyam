@@ -2,6 +2,16 @@
 
 Updated every phase. Items marked *planned* are scheduled in [ROADMAP.md](ROADMAP.md).
 
+## As of Phase 6
+
+| Area | Limitation | Why / plan |
+| --- | --- | --- |
+| Live Gemini runs | Still not run with a real key in the build environment; the demo panel's *live* mode is wired and tested for the no-key refusal only | Set `GEMINI_API_KEY` and start each scenario live from `/demo`; Phase 7 evals measure the real model |
+| Demo replays | Scripted replays assume the seeded data; Scenario 4 plays only once per database (CR-1004 holds its history) | Reset with `python -m app.seed --reset` to replay Scenario 4 |
+| Stage rail for escalations | When a case is escalated the rail infers the step it stopped on from the work done (fix attempts, evidence, PRD), since cases don't store their previous stage | Store `stage_before` on escalation if the inference ever misleads |
+| Mobile | All screens are usable at 390 px; the tickets board scrolls sideways and the case inspector opens as a drawer | Fine for review on a phone; the primary target is desktop |
+| Browser tests | UI checked with Playwright screenshots during the build; no automated UI test suite | Add Playwright smoke tests in CI if the UI keeps changing |
+
 ## As of Phase 5
 
 | Area | Limitation | Why / plan |

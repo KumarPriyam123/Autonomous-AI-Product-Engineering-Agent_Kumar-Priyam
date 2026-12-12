@@ -121,7 +121,13 @@ Phase 5 story; lessons are `knowledge_items` of kind `lesson` (Phase 6 can add a
 - Notifications bell; insights page (`/insights`): resolution rate, time to resolve, override rate, reopen rate,
   cost and latency per case.
 
-## Phase 6: UI completion and polish
+## Phase 6: UI completion and polish (done)
+
+Status: built. Role home at `/home` (default after sign-in), `/demo` panel with live (Gemini) and paced scripted
+replay modes, type-aware stage rail and focus mode on the case page, side-by-side evidence on wide screens, inline
+PR diff preview in chat, ⌘K palette, mobile drawer layout, error states and an error boundary on every screen, AA
+contrast. The step timeline (runs grouped with reason, cost and latency) and the PRD preview on approval cards were
+already in place from Phases 2 and 4, so they were kept as they were. Lessons are reviewable under Knowledge > Lessons.
 
 - Review every screen for consistency, empty, loading and error states, keyboard use, responsive layout,
   accessibility (contrast, focus, aria).

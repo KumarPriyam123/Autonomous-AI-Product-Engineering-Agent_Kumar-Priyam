@@ -2,6 +2,21 @@
 
 Approaches considered, rejected and implemented, with the reasoning. Newest first within each phase.
 
+## Phase 6: UI completion and polish
+
+| # | Decision | Chosen | Rejected, and why |
+| --- | --- | --- | --- |
+| 62 | Landing screen | A role home (`/home`) built from existing APIs: KPI tiles and a "Needs you" list per role (requester confirms, PM resolves conflicts, engineer takes escalations, approver signs off) | One generic dashboard: every role would hunt for its own work. A new backend endpoint: the existing case, approval, conflict, ticket and insight APIs already answer it |
+| 63 | Demo mode | `/demo` page plus `POST /api/demo/scenarios/{id}/start`: *live* opens the case as the scenario's requester for Gemini; *replay* plays the scripted model decisions through the real loop in a background thread, paced at ~0.9 s per model turn | Linking to the CLI replay: reviewers can't run it. Unpaced replay: the case is finished before the page opens, so nobody sees the agent work |
+| 64 | Scripted runs beside live ones | `use_router()` sets a per-thread model router; the CLI replay and the demo panel use it instead of swapping the process-wide router | Global `set_router` during a replay: a live case running at the same time would get the scripted model |
+| 65 | Scenario 4 in the panel | Plays once on the seeded CR-1004; starting it again opens the case | Re-seeding CR-1004 per run: destroys history other cases cite |
+| 66 | Who can start demos | Anyone who can raise a case (`case.create`); the starter is added as an observer so they can follow a case they did not open | Admin only: reviewers sign in as different personas and should see the scenarios from any seat |
+| 67 | Stage rail | The path depends on the case type (bug: understand, investigate, fix, deliver, confirm, resolved; config skips fixing; product adds PRD and sign-off); approval and escalation are shown as pauses on the step the case was on | One fixed list of backend stages: shows steps that never happen for that type |
+| 68 | Investigation layout | Container query: evidence sits beside hypotheses and fixes when the workspace is wide (inspector collapsed, big screens), stacked otherwise | Always side by side: unreadable at 800 px with the inspector open |
+| 69 | Keyboard | Command palette (⌘K / Ctrl+K) over screens, cases and "new request" | Per-screen shortcuts only: nothing to discover from |
+| 70 | Accessibility | Subtle text lifted to #83839a (≥ 4.6:1 on every surface, WCAG AA), skip link, labelled switches, tabs and toggles, polite live region on the chat | Keeping the darker grey: 3.2-3.9:1, fails AA for small text |
+| 71 | Loading | Screens are lazy-loaded behind a route-keyed error boundary | One bundle: slower first paint; no boundary: a render error blanks the app |
+
 ## Phase 5: ownership, follow-ups and learning
 
 | # | Decision | Chosen | Rejected, and why |

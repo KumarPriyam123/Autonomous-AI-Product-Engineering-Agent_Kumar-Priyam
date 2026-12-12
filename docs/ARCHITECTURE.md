@@ -39,7 +39,7 @@ next action and a deterministic **policy engine** decides whether it is allowed,
    they replace. Nothing is silently overwritten; history is auditable and revisable.
 4. **No production writes exist.** There is no tool that changes production. Fixes land only as pull requests.
 
-## Components (status after Phase 5)
+## Components (status after Phase 6)
 
 | Component | File(s) | Status |
 | --- | --- | --- |
@@ -73,9 +73,10 @@ next action and a deterministic **policy engine** decides whether it is allowed,
 | Ownership tools | `agent/tools/ownership.py` | done: schedule_followup, update_ticket, close_case, reopen_case, remember_about_requester |
 | Ownership API | `api/ownership.py`, `api/insights.py` | done: validate, reopen, tickets, follow-ups (+ run now), GitHub webhook, fix "mark merged", feedback, my memory, notification summary / read-all, insights |
 | Ownership UI | `components/ownership.tsx`, `pages/Tickets.tsx`, `pages/Insights.tsx` | done: tickets board and drawer, validation card, follow-up and lifecycle events in chat, thumbs + corrections, follow-ups and memory in the case inspector, notification bell, insights, scheduler card in the Control room |
-| Scripted demo | `backend/app/demo/` | done: offline replay of all five scenarios (`scripted.py`, `product_flows.py`), Phase 5 story (`ownership_flow.py`); CR-1004 seed (`product_seed.py`) |
+| Scripted demo | `backend/app/demo/` | done: offline replay of all five scenarios (`scripted.py`, `product_flows.py`), Phase 5 story (`ownership_flow.py`); CR-1004 seed (`product_seed.py`); per-thread router (`llm.router.use_router`) and pacing so replays can run inside the API |
+| Demo API | `api/demo.py` | done: `GET /api/demo/scenarios` (catalogue, latest case per scenario), `POST /api/demo/scenarios/{id}/start` (`live` with Gemini or paced `replay`) |
 | Sandbox app | `sandbox/collectx/` | done |
-| Web app | `frontend/` | shell + core screens; more per phase |
+| Web app | `frontend/` | done: role home dashboards, demo scenarios page, case workspace (type-aware stage rail, focus mode, side-by-side evidence, inline PR diff preview), command palette, mobile layout, error and empty states; evals screen arrives in Phase 7 |
 
 ## The agent loop (Phase 2)
 
