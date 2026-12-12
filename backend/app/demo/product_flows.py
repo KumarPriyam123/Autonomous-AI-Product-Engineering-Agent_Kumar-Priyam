@@ -26,9 +26,9 @@ from ..agent.dispatch import run_sync
 from ..core import audit
 from ..db import SessionLocal
 from ..llm.fake import FakeProvider
-from ..llm.router import LLMRouter, set_router
+from ..llm.router import LLMRouter, use_router
 from ..models import Approval, Case, Conflict, KnowledgeItem, Message, Ticket, User
-from .scripted import Item, Steps, call, turn
+from .scripted import Item, Steps, call, pace, turn
 
 
 # --------------------------------------------------------------------------- helpers
@@ -65,14 +65,12 @@ def ticket_key(case_id: int, nth: int) -> str:
 
 
 def play(case_id: int, items: list[Item], trigger: str = "message") -> None:
-    set_router(LLMRouter(FakeProvider(script=Steps(items))))
-    try:
+    with use_router(LLMRouter(FakeProvider(script=Steps(items)))):
         run_sync(case_id, trigger)
-    finally:
-        set_router(None)
 
 
 def say(case_id: int, email: str, text: str) -> int:
+    pace()
     db = _db()
     try:
         user = db.execute(select(User).where(User.email == email)).scalar_one()

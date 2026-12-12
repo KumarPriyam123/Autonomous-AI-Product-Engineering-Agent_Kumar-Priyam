@@ -447,6 +447,24 @@ export interface PrdDiffSection {
   lines: { op: 'same' | 'added' | 'removed'; text: string }[]
 }
 
+export interface DemoScenario {
+  id: string
+  number: number
+  title: string
+  kind: string
+  message: string
+  proves: string[]
+  requester: { name: string; title: string; avatar_color: string; team: string } | null
+  latest: { case_id: number; case_key: string; stage: string; type: string; agent_busy: boolean; mode: 'live' | 'replay'; started_at: string } | null
+  running: boolean
+}
+
+export interface DemoCatalogue {
+  live_available: boolean
+  replay_pace_s: number
+  scenarios: DemoScenario[]
+}
+
 const TOKEN_KEY = 'credresolve.token'
 
 export const tokenStore = {
@@ -553,6 +571,11 @@ export const api = {
   readNotification: (id: number) => request<{ ok: boolean }>(`/api/notifications/${id}/read`, { method: 'POST' }),
   readAllNotifications: () => request<{ ok: boolean }>('/api/notifications/read-all', { method: 'POST' }),
   insights: () => request<Insights>('/api/insights'),
+
+  // demo mode
+  demoScenarios: () => request<DemoCatalogue>('/api/demo/scenarios'),
+  startDemo: (id: string, mode: 'live' | 'replay') =>
+    request<{ case_id: number; mode: string; already_played: boolean }>(`/api/demo/scenarios/${id}/start`, { method: 'POST', body: JSON.stringify({ mode }) }),
 }
 
 /** Subscribe to a case's live event stream. Returns an unsubscribe function. */

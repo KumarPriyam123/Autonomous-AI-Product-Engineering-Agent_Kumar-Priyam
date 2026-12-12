@@ -22,7 +22,7 @@ from ..agent.dispatch import run_sync
 from ..core import audit, faults
 from ..db import SessionLocal
 from ..llm.fake import FakeProvider
-from ..llm.router import LLMRouter, set_router
+from ..llm.router import LLMRouter, use_router
 from ..models import Case, Message, User
 from ..seed import seed_if_empty
 from . import ownership_flow, product_flows, scripted
@@ -44,30 +44,60 @@ def open_case(text: str, email: str) -> int:
         db.close()
 
 
-PRODUCT = {"productivity": lambda: product_flows.run_scenario_2(open_case), "conflict": product_flows.run_scenario_4}
 ALL = ["dashboard", "productivity", "calling_hours", "conflict", "emi"]
 EXTRA = ["ownership"]
 
 
-def replay(name: str, *, forced_failure: bool = False) -> int:
-    if name in PRODUCT:
-        return PRODUCT[name]()
-    text, email, build = scripted.SCENARIOS[name]
-    cid = open_case(text, email)
+def conflict_case_id() -> int:
+    """Scenario 4 plays on the seeded CR-1004 case rather than opening a new one."""
+    db = SessionLocal()
+    try:
+        return db.execute(select(Case).where(Case.key == "CR-1004")).scalar_one().id
+    finally:
+        db.close()
+
+
+def start(name: str) -> int:
+    """Open (or find) the scenario's case without running the agent. Returns the case id."""
+    if name == "conflict":
+        return conflict_case_id()
+    if name == "productivity":
+        return open_case(product_flows.SCENARIO_2_MESSAGE, "priya@credresolve.dev")
+    text, email, _ = scripted.SCENARIOS[name]
+    return open_case(text, email)
+
+
+def play(name: str, cid: int, *, forced_failure: bool = False) -> None:
+    """Run the scripted model turns of a scenario on a case opened by ``start``.
+
+    Uses a per-thread router, so it is safe to call from a background thread while live
+    runs use the real model.
+    """
+    if name == "conflict":
+        product_flows.run_scenario_4()
+        return
+    if name == "productivity":
+        product_flows.run_scenario_2(lambda _text, _email: cid)
+        return
+    _, _, build = scripted.SCENARIOS[name]
     items = build(cid, forced_failure=True) if (forced_failure and name == "emi") else build(cid)
     db = SessionLocal()
     if forced_failure:
         faults.set_flag(db, "force_test_failure", True)
         db.commit()
-    set_router(LLMRouter(FakeProvider(script=scripted.Steps(items))))
     try:
-        run_sync(cid, "message")
+        with use_router(LLMRouter(FakeProvider(script=scripted.Steps(items)))):
+            run_sync(cid, "message")
     finally:
-        set_router(None)
         if forced_failure:
             faults.set_flag(db, "force_test_failure", False)
             db.commit()
         db.close()
+
+
+def replay(name: str, *, forced_failure: bool = False) -> int:
+    cid = start(name)
+    play(name, cid, forced_failure=forced_failure)
     return cid
 
 

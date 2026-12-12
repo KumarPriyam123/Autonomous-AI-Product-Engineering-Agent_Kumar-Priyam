@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
 import { PageHeader } from '@/components/AppShell'
 import { ApprovalDecision, ConflictPanel, PrdDocument } from '@/components/product'
-import { Avatar, Badge, EmptyState, Skeleton } from '@/components/ui'
+import { Avatar, Badge, EmptyState, ErrorState, Skeleton } from '@/components/ui'
 import { api, type Approval, type Conflict } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { cn, ROLE_LABEL, timeAgo } from '@/lib/utils'
@@ -72,7 +72,9 @@ export default function Approvals() {
         </div>
       </PageHeader>
 
-      {loading ? (
+      {(approvals.error || conflicts.error) && !approvals.data ? (
+        <ErrorState error={approvals.error ?? conflicts.error} onRetry={() => { approvals.refetch(); conflicts.refetch() }} />
+      ) : loading ? (
         <div className="grid flex-1 gap-4 p-6 lg:grid-cols-[360px_1fr]">
           <Skeleton className="h-64" />
           <Skeleton className="h-[60vh]" />
@@ -85,7 +87,7 @@ export default function Approvals() {
         />
       ) : (
         <div className="grid min-h-0 flex-1 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <div className="min-h-0 overflow-y-auto border-r border-line bg-[#0b0b0f] p-3">
+          <div className="max-h-[40vh] min-h-0 overflow-y-auto border-b border-line bg-[#0b0b0f] p-3 lg:max-h-none lg:border-b-0 lg:border-r">
             {mine.length > 0 && <Group label={state === 'pending' ? 'Waiting on you' : 'Decided'} items={mine} current={current} onPick={setSelected} />}
             {others.length > 0 && <Group label={state === 'pending' ? 'Waiting on others' : 'Other'} items={others} current={current} onPick={setSelected} />}
           </div>

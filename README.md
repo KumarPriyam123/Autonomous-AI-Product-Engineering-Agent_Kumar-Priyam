@@ -33,7 +33,7 @@ make web                      # terminal 2: web app on http://localhost:5173
 
 Or with Docker: `docker compose up --build`, then open http://localhost:8000.
 
-Sign in with any demo persona (password `demo1234` for all):
+Sign in with any demo persona (password `demo1234` for all), then open **Demo scenarios** to start any of the five scenarios with one click: *live* with Gemini when `GEMINI_API_KEY` is set, otherwise a paced *scripted replay* through the real agent loop, tools and sandbox. Press ⌘K / Ctrl+K anywhere to jump to a screen or case.
 
 | Persona | Role | Use it to |
 | --- | --- | --- |

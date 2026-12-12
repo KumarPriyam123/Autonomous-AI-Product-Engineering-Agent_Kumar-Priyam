@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Activity, ArrowLeft, ArrowUp, CircleDollarSign, RotateCcw, FileText, Fingerprint, History, ListChecks, MessagesSquare, Microscope, PencilLine, UserRound } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowUp, CheckCircle2, ChevronRight, CircleDollarSign, PanelRightClose, PanelRightOpen, RotateCcw, X, FileText, Fingerprint, History, ListChecks, MessagesSquare, Microscope, PencilLine, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Link, useParams } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
 import { toast } from 'sonner'
 import { ActivityTimeline, ClassificationEvent, ConfidenceMeter, EscalationNote, FindingCard, LiveStatus, PrCard, QuestionCard, TRIGGER_LABEL } from '@/components/agent'
-import { InvestigationView } from '@/components/investigation'
+import { DiffView, InvestigationView } from '@/components/investigation'
+import { StageRail } from '@/components/StageRail'
 import { FeedbackBar, FollowupNudge, FollowupsPanel, LifecycleEvent, MemoryPanel, PrActions, useMyFeedback, ValidationCard } from '@/components/ownership'
 import { ApprovalRequestCard, ConflictChatCard, hasProduct, ProductEvent, productCounts, ProductView } from '@/components/product'
-import { AgentAvatar, Avatar, Badge, Button, EmptyState, Kbd, SectionLabel, Skeleton, stageTone, Textarea, typeTone } from '@/components/ui'
-import { api, subscribeCase, type CaseDetail, type Feedback, type Investigation, type Message } from '@/lib/api'
+import { AgentAvatar, Avatar, Badge, Button, EmptyState, ErrorState, Kbd, SectionLabel, Skeleton, stageTone, Textarea, typeTone } from '@/components/ui'
+import { api, subscribeCase, type CaseDetail, type Feedback, type FixAttempt, type Investigation, type Message, type Product } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { cn, formatTime, STAGE_LABEL, timeAgo, TYPE_LABEL, usd } from '@/lib/utils'
 
@@ -20,7 +21,7 @@ type Tab = 'overview' | 'activity' | 'audit'
 export default function CaseView() {
   const id = Number(useParams().id)
   const qc = useQueryClient()
-  const { data: c, isLoading } = useQuery({ queryKey: ['case', id], queryFn: () => api.case(id), refetchInterval: 15000 })
+  const { data: c, isLoading, error, refetch } = useQuery({ queryKey: ['case', id], queryFn: () => api.case(id), refetchInterval: 15000 })
   const [tab, setTab] = useState<Tab>('overview')
   const [view, setView] = useState<'chat' | 'investigation' | 'product'>('chat')
   const [focus, setFocus] = useState<number | null>(null)
@@ -30,6 +31,8 @@ export default function CaseView() {
   const showProduct = hasProduct(prod) || ['feature', 'enhancement'].includes(c?.type ?? '')
   // A product case can query data too; that alone doesn't make it an investigation.
   const showInvestigation = ['bug', 'config'].includes(c?.type ?? '') || counts.hypotheses + counts.attempts > 0 || (counts.any && !showProduct)
+  const [inspector, setInspector] = useState(() => typeof window === 'undefined' || window.matchMedia('(min-width: 1024px)').matches)
+  const stageBefore = pausedOn(c?.stage, prod, inv)
   const showEvidence = useCallback((evidenceId: number | null) => {
     if (evidenceId !== null) setView('investigation')
     setFocus(evidenceId)
@@ -48,6 +51,16 @@ export default function CaseView() {
     })
   }, [id, qc])
 
+  if (error && !c) {
+    return (
+      <div className="grid h-full place-items-center">
+        <div>
+          <ErrorState error={error} onRetry={() => refetch()} />
+          <div className="-mt-8 text-center"><Link to="/cases" className="text-[13px] text-brand-ink hover:underline">Back to cases</Link></div>
+        </div>
+      </div>
+    )
+  }
   if (isLoading || !c) {
     return (
       <div className="space-y-3 p-8">
@@ -59,34 +72,47 @@ export default function CaseView() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-4 border-b border-line px-6 py-3.5">
-        <Link to="/cases" className="grid h-8 w-8 place-items-center rounded-lg text-fg-subtle hover:bg-white/[0.05] hover:text-fg" aria-label="Back to cases">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-[12px] text-fg-subtle">
-            <span className="font-mono">{c.key}</span>
-            <span>·</span>
-            <span>opened by {c.requester.name} {timeAgo(c.created_at)}</span>
+      <header className="border-b border-line px-3 pt-3 sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link to="/cases" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-fg-subtle hover:bg-white/[0.05] hover:text-fg" aria-label="Back to cases">
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div className="min-w-0 flex-1 basis-[220px]">
+            <div className="flex items-center gap-2 text-[12px] text-fg-subtle">
+              <span className="font-mono">{c.key}</span>
+              <span aria-hidden>·</span>
+              <span className="truncate">opened by {c.requester.name} {timeAgo(c.created_at)}</span>
+            </div>
+            <h1 className="truncate text-[16px] font-semibold tracking-tight">{c.title}</h1>
           </div>
-          <h1 className="truncate text-[16px] font-semibold tracking-tight">{c.title}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={typeTone(c.type)}>{TYPE_LABEL[c.type]}</Badge>
+            <Badge tone={stageTone(c.stage)} dot>{STAGE_LABEL[c.stage] ?? c.stage}</Badge>
+            {c.reopen_count > 0 && <Badge tone="warn"><RotateCcw className="h-3 w-3" /> reopened {c.reopen_count}x</Badge>}
+            <span className="hidden items-center gap-1 rounded-full border border-line px-2 py-0.5 font-mono text-[11.5px] text-fg-subtle sm:flex" title="Model spend on this case">
+              <CircleDollarSign className="h-3 w-3" />
+              {usd(c.cost_usd)}
+            </span>
+            <ReopenControl c={c} />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setInspector((v) => !v)}
+              aria-pressed={inspector}
+              aria-label={inspector ? 'Hide case details' : 'Show case details'}
+              title={inspector ? 'Hide details (focus mode)' : 'Show details'}
+            >
+              {inspector ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge tone={typeTone(c.type)}>{TYPE_LABEL[c.type]}</Badge>
-          <Badge tone={stageTone(c.stage)} dot>{STAGE_LABEL[c.stage] ?? c.stage}</Badge>
-          {c.reopen_count > 0 && <Badge tone="warn"><RotateCcw className="h-3 w-3" /> reopened {c.reopen_count}x</Badge>}
-          <span className="ml-1 flex items-center gap-1 rounded-full border border-line px-2 py-0.5 font-mono text-[11.5px] text-fg-subtle" title="Model spend on this case">
-            <CircleDollarSign className="h-3 w-3" />
-            {usd(c.cost_usd)}
-          </span>
-          <ReopenControl c={c} />
-        </div>
+        <StageRail type={c.type} stage={c.stage} stageBefore={stageBefore} busy={c.agent_busy} className="-mx-1 px-1 py-2.5" />
       </header>
 
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className={cn('grid min-h-0 flex-1', inspector && 'lg:grid-cols-[minmax(0,1fr)_400px]')}>
         <div className="flex min-h-0 min-w-0 flex-col">
           {(showInvestigation || showProduct) && (
-            <div className="flex items-center gap-1 border-b border-line px-4 py-1.5" role="tablist" aria-label="Case view">
+            <div className="flex items-center gap-1 overflow-x-auto border-b border-line px-3 py-1.5 sm:px-4" role="tablist" aria-label="Case view">
               {([
                 ['chat', 'Conversation', MessagesSquare, null, true],
                 ['investigation', 'Investigation', Microscope, counts.any ? `${counts.evidence} evidence · ${counts.hypotheses} hypotheses${counts.attempts ? ` · ${counts.attempts} fix${counts.attempts > 1 ? 'es' : ''}` : ''}` : null, showInvestigation],
@@ -98,19 +124,19 @@ export default function CaseView() {
                   aria-selected={view === k}
                   onClick={() => setView(k)}
                   className={cn(
-                    'flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors',
+                    'flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors',
                     view === k ? 'bg-white/[0.07] text-fg' : 'text-fg-subtle hover:text-fg-muted',
                   )}
                 >
                   <Icon className="h-3.5 w-3.5" />
                   {label}
-                  {meta && <span className="font-mono text-[11px] font-normal text-fg-subtle">{meta}</span>}
+                  {meta && <span className="hidden font-mono text-[11px] font-normal text-fg-subtle sm:inline">{meta}</span>}
                 </button>
               ))}
             </div>
           )}
           {view === 'chat' ? (
-            <Conversation c={c} onEvidence={showEvidence} onInvestigation={() => setView('investigation')} onProduct={() => setView('product')} />
+            <Conversation c={c} inv={inv} onEvidence={showEvidence} onInvestigation={() => setView('investigation')} onProduct={() => setView('product')} />
           ) : view === 'product' ? (
             <div className="min-h-0 flex-1 overflow-y-auto">
               <ProductView caseId={c.id} product={prod} onOpenChat={() => setView('chat')} />
@@ -121,8 +147,15 @@ export default function CaseView() {
             </div>
           )}
         </div>
-        <aside className="hidden min-h-0 flex-col border-l border-line bg-[#0b0b0f] lg:flex">
-          <div className="flex gap-1 border-b border-line px-3 py-2">
+        {inspector && <div className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[2px] lg:hidden" onClick={() => setInspector(false)} aria-hidden />}
+        <aside
+          aria-label="Case details"
+          className={cn(
+            'min-h-0 flex-col border-l border-line bg-[#0b0b0f]',
+            inspector ? 'fixed inset-y-0 right-0 z-40 flex w-full max-w-[420px] shadow-[0_0_80px_-10px_rgb(0_0_0/0.9)] lg:static lg:z-auto lg:max-w-none lg:shadow-none' : 'hidden',
+          )}
+        >
+          <div className="flex items-center gap-1 border-b border-line px-3 py-2" role="tablist" aria-label="Case details">
             {([
               ['overview', 'Overview', ListChecks],
               ['activity', 'Agent activity', Activity],
@@ -130,6 +163,8 @@ export default function CaseView() {
             ] as const).map(([k, label, Icon]) => (
               <button
                 key={k}
+                role="tab"
+                aria-selected={tab === k}
                 onClick={() => setTab(k)}
                 className={cn(
                   'flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium transition-colors',
@@ -141,6 +176,9 @@ export default function CaseView() {
                 {k === 'activity' && c.agent_busy && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-ink" aria-label="agent working" />}
               </button>
             ))}
+            <Button variant="ghost" size="icon" className="ml-auto h-8 w-8 lg:hidden" onClick={() => setInspector(false)} aria-label="Close details">
+              <X className="h-4 w-4" />
+            </Button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             {tab === 'overview' && <Overview c={c} />}
@@ -154,7 +192,7 @@ export default function CaseView() {
 }
 
 /* ---------------------------------------------------------------- conversation */
-function Conversation({ c, onEvidence, onInvestigation, onProduct }: { c: CaseDetail; onEvidence: (id: number) => void; onInvestigation: () => void; onProduct: () => void }) {
+function Conversation({ c, inv, onEvidence, onInvestigation, onProduct }: { c: CaseDetail; inv?: Investigation; onEvidence: (id: number) => void; onInvestigation: () => void; onProduct: () => void }) {
   const { user } = useAuth()
   const qc = useQueryClient()
   const [text, setText] = useState('')
@@ -190,7 +228,7 @@ function Conversation({ c, onEvidence, onInvestigation, onProduct }: { c: CaseDe
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[760px] space-y-6 px-6 py-8">
+        <div className="mx-auto max-w-[760px] space-y-6 px-4 py-6 sm:px-6 sm:py-8" aria-live="polite" aria-relevant="additions">
           <AnimatePresence initial={false}>
             {c.messages.map((m, i) => {
               const kind = m.meta?.kind
@@ -211,6 +249,7 @@ function Conversation({ c, onEvidence, onInvestigation, onProduct }: { c: CaseDe
                 return (
                   <div key={m.id}>
                     <PrCard m={m} onOpen={onInvestigation} />
+                    <DiffPreview attempt={inv?.fix_attempts.find((f) => f.id === m.meta.attempt_id) ?? inv?.fix_attempts.find((f) => f.attempt_no === m.meta.attempt_no)} />
                     <PrActions caseId={c.id} attemptId={m.meta.attempt_id as number | undefined} />
                   </div>
                 )
@@ -228,7 +267,7 @@ function Conversation({ c, onEvidence, onInvestigation, onProduct }: { c: CaseDe
         </div>
       </div>
 
-      <div className="border-t border-line bg-bg/90 px-6 py-4 backdrop-blur">
+      <div className="border-t border-line bg-bg/90 px-3 py-3 backdrop-blur sm:px-6 sm:py-4">
         <div className="mx-auto max-w-[760px]">
           <div className="rounded-2xl border border-line-strong bg-surface p-1.5 focus-within:border-brand/50 focus-within:shadow-[var(--shadow-glow)]">
             <Textarea
@@ -244,9 +283,10 @@ function Conversation({ c, onEvidence, onInvestigation, onProduct }: { c: CaseDe
               }}
               placeholder={c.stage === 'closed' ? 'This case is closed. If the problem is back, say so here and the agent reopens it.' : 'Reply to the agent, add context or correct it…'}
               className="border-0 bg-transparent focus:ring-0"
+              aria-label="Message to the agent"
             />
-            <div className="flex items-center justify-between px-2 pb-1">
-              <span className="flex items-center gap-1.5 text-[11.5px] text-fg-subtle"><Kbd>Enter</Kbd> send · <Kbd>Shift</Kbd><Kbd>Enter</Kbd> new line</span>
+            <div className="flex items-center justify-between gap-2 px-2 pb-1 max-sm:justify-end">
+              <span className="hidden items-center gap-1.5 text-[11.5px] text-fg-subtle sm:flex"><Kbd>Enter</Kbd> send · <Kbd>Shift</Kbd><Kbd>Enter</Kbd> new line</span>
               <Button size="sm" onClick={submit} loading={send.isPending} disabled={!text.trim()} icon={<ArrowUp className="h-3.5 w-3.5" />}>
                 Send
               </Button>
@@ -545,4 +585,56 @@ function investigationCounts(inv: Investigation | undefined) {
     attempts: inv?.fix_attempts.length ?? 0,
     any: !!inv && inv.evidence.length + inv.hypotheses.length + inv.fix_attempts.length > 0,
   }
+}
+
+/** Inline preview of the tested change under a PR card, so reviewers see the fix without switching views. */
+function DiffPreview({ attempt }: { attempt?: FixAttempt }) {
+  const [open, setOpen] = useState(false)
+  if (!attempt?.diff) return null
+  const added = attempt.diff.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).length
+  const removed = attempt.diff.split('\n').filter((l) => l.startsWith('-') && !l.startsWith('---')).length
+  return (
+    <div className="ml-[42px] mt-2">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-[12px] font-medium text-fg-muted hover:bg-white/[0.04] hover:text-fg"
+      >
+        <ChevronRight className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-90')} />
+        {open ? 'Hide' : 'Preview'} the change
+        <span className="font-mono text-[11px] text-ok">+{added}</span>
+        <span className="font-mono text-[11px] text-danger">−{removed}</span>
+        {attempt.test_passed && <span className="flex items-center gap-1 text-[11px] font-normal text-ok"><CheckCircle2 className="h-3 w-3" /> tests passed</span>}
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+            <div className="mt-2 max-h-[420px] overflow-auto rounded-xl border border-line">
+              <DiffView diff={attempt.diff} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+/**
+ * The step a paused case was on. An approval records it; for an escalation we infer it from
+ * the work done so far (fix attempts mean fixing, evidence means investigating, a PRD means product).
+ */
+function pausedOn(stage: string | undefined, prod: Product | undefined, inv: Investigation | undefined): string | null {
+  if (stage === 'awaiting_approval') {
+    const pending = prod?.approvals.find((a) => a.status === 'pending')
+    const before = pending?.details?.stage_before
+    return typeof before === 'string' ? before : null
+  }
+  if (stage === 'escalated') {
+    if (inv?.fix_attempts.length) return 'fixing'
+    if (inv?.evidence.length) return 'investigating'
+    if (prod?.prds.length) return 'product'
+    return 'intake'
+  }
+  return null
 }

@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/AppShell'
 import { TICKET_ORDER, TICKET_STATUS } from '@/components/ownership'
-import { Avatar, Badge, Button, EmptyState, Input, SectionLabel, Skeleton } from '@/components/ui'
+import { Avatar, Badge, Button, EmptyState, ErrorState, Input, SectionLabel, Skeleton } from '@/components/ui'
 import { api, type Ticket } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { cn, STAGE_LABEL, timeAgo } from '@/lib/utils'
@@ -14,7 +14,7 @@ import { cn, STAGE_LABEL, timeAgo } from '@/lib/utils'
 type Filter = 'all' | 'blocked' | 'open'
 
 export default function Tickets() {
-  const { data, isLoading } = useQuery({ queryKey: ['tickets'], queryFn: () => api.tickets(), refetchInterval: 15000 })
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['tickets'], queryFn: () => api.tickets(), refetchInterval: 15000 })
   const [filter, setFilter] = useState<Filter>('all')
   const [caseKey, setCaseKey] = useState<string>('')
   const [selected, setSelected] = useState<number | null>(null)
@@ -80,7 +80,9 @@ export default function Tickets() {
         </div>
       </PageHeader>
 
-      {isLoading ? (
+      {error && !data ? (
+        <ErrorState error={error} onRetry={() => refetch()} />
+      ) : isLoading ? (
         <div className="grid flex-1 grid-cols-5 gap-3 p-6">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-72" />)}</div>
       ) : all.length === 0 ? (
         <EmptyState

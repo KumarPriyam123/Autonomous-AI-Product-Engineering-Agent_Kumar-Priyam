@@ -17,6 +17,7 @@ export default function ControlRoom() {
       qc.invalidateQueries({ queryKey: ['faults'] })
       toast(v.enabled ? 'Fault injected' : 'Fault cleared', { description: v.name })
     },
+    onError: (e) => toast.error((e as Error).message),
   })
   const active = faults?.filter((f) => f.enabled).length ?? 0
   const { data: fus } = useQuery({ queryKey: ['followups-all'], queryFn: () => api.followups('pending'), refetchInterval: 15000 })
@@ -32,8 +33,8 @@ export default function ControlRoom() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader title="Control room" subtitle="Break things on purpose, check the audit chain, and see how the agent is configured." />
-      <div className="flex-1 overflow-y-auto px-8 py-6">
-        <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
+      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <Card>
             <CardHeader
               icon={<Zap className="h-4 w-4" />}
@@ -49,7 +50,7 @@ export default function ControlRoom() {
                     <div className="font-mono text-[11.5px] text-fg-subtle">{f.name}</div>
                   </div>
                   <Badge>{f.group}</Badge>
-                  <Switch checked={f.enabled} onChange={(v) => toggle.mutate({ name: f.name, enabled: v })} />
+                  <Switch checked={f.enabled} label={f.label || f.name} onChange={(v) => toggle.mutate({ name: f.name, enabled: v })} />
                 </div>
               ))}
             </div>

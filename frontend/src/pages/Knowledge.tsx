@@ -4,7 +4,7 @@ import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { PageHeader } from '@/components/AppShell'
-import { Badge, Card, Skeleton, type Tone } from '@/components/ui'
+import { Badge, Card, ErrorState, Skeleton, type Tone } from '@/components/ui'
 import { api, type KnowledgeItem } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -19,7 +19,7 @@ const KINDS: { id: string; label: string; icon: typeof BookOpen; tone: Tone }[] 
 
 export default function Knowledge() {
   const [kind, setKind] = useState('')
-  const { data, isLoading } = useQuery({ queryKey: ['knowledge', kind], queryFn: () => api.knowledge(kind || undefined) })
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['knowledge', kind], queryFn: () => api.knowledge(kind || undefined) })
   const [open, setOpen] = useState<number | null>(null)
 
   return (
@@ -43,11 +43,13 @@ export default function Knowledge() {
           ))}
         </div>
       </PageHeader>
-      <div className="flex-1 overflow-y-auto px-8 py-6">
-        {isLoading ? (
+      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-6">
+        {error && !data ? (
+          <ErrorState error={error} onRetry={() => refetch()} />
+        ) : isLoading ? (
           <div className="grid gap-3 md:grid-cols-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-40" />)}</div>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 xl:grid-cols-3">
             {data?.map((k) => <KCard key={k.id} k={k} open={open === k.id} onToggle={() => setOpen(open === k.id ? null : k.id)} />)}
           </div>
         )}

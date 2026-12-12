@@ -3,7 +3,7 @@ import { AlarmClock, Brain, Gauge, Lightbulb, RotateCcw, ThumbsDown, ThumbsUp, T
 import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '@/components/AppShell'
-import { Badge, Card, CardHeader, EmptyState, Skeleton, stageTone, typeTone } from '@/components/ui'
+import { Badge, Card, CardHeader, EmptyState, ErrorState, Skeleton, stageTone, typeTone } from '@/components/ui'
 import { api, type Insights as Data, type Rate } from '@/lib/api'
 import { cn, STAGE_LABEL, TYPE_LABEL, usd } from '@/lib/utils'
 
@@ -16,14 +16,16 @@ const ms = (v: number | null) => (v === null ? '–' : v >= 1000 ? `${(v / 1000)
 const hours = (h: number | null) => (h === null ? '–' : h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${h.toFixed(1)} h` : `${(h / 24).toFixed(1)} d`)
 
 export default function Insights() {
-  const { data, isLoading } = useQuery({ queryKey: ['insights'], queryFn: api.insights, refetchInterval: 30000 })
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['insights'], queryFn: api.insights, refetchInterval: 30000 })
   return (
     <div className="flex h-full flex-col">
       <PageHeader title="Insights" subtitle="How the agent is doing: outcomes, human corrections, cost and latency. Computed live from cases, the step trace and feedback." />
-      <div className="flex-1 overflow-y-auto px-8 py-6">
-        {isLoading || !data ? (
+      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-6">
+        {error && !data ? (
+          <ErrorState error={error} onRetry={() => refetch()} />
+        ) : isLoading || !data ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-6 gap-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
             <Skeleton className="h-72" />
           </div>
         ) : data.totals.cases === 0 ? (
@@ -48,7 +50,7 @@ function Body({ d }: { d: Data }) {
         <Kpi icon={<Timer className="h-3.5 w-3.5" />} label="Model latency" value={ms(d.latency.llm_p50_ms)} sub={`p50 · p95 ${ms(d.latency.llm_p95_ms)} · ${d.totals.llm_calls} calls`} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader title="Opened and closed, last 14 days" subtitle={`${d.totals.open} open now · ${d.totals.validating} waiting for the requester to confirm · ${d.totals.escalated} with a human`} />
           <Bars series={d.series} />
@@ -77,7 +79,7 @@ function Body({ d }: { d: Data }) {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Cases by type" subtitle="As currently classified (after any reclassification or override)." />
           <Distribution counts={d.by_type} label={(k) => TYPE_LABEL[k] ?? k} tone={(k) => typeTone(k)} />
