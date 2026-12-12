@@ -21,6 +21,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit, events, faults
@@ -35,7 +36,7 @@ from .tools import registry
 
 log = logging.getLogger("credresolve.agent")
 
-END_TURN_TOOLS = ("ask_user", "escalate")  # executed after any other calls in the same reply
+END_TURN_TOOLS = ("ask_user", "request_approval", "escalate")  # executed after any other calls in the same reply
 MAX_REPAIRS = 2
 MAX_RECLASSIFICATIONS_PER_RUN = 2  # flip-flop guard; normal stage progress is not limited
 WHY_PROPERTY = {"type": "string", "description": "One short sentence: why this call is the right next step."}
@@ -144,6 +145,14 @@ class Loop:
                   result_preview=detail)
 
     # ---------------------------------------------------------------- tool calls
+    def _granted_approval(self, name: str) -> Approval | None:
+        """An approved, not yet used approval for this tool on this case (one approval = one call)."""
+        rows = self.db.execute(select(Approval).where(Approval.case_id == self.case.id, Approval.kind == "tool_call",
+                                                      Approval.status == "approved")
+                               .order_by(Approval.id)).scalars()
+        return next((a for a in rows if (a.details or {}).get("tool") == name
+                     and not (a.details or {}).get("consumed")), None)
+
     def handle_call(self, st: RunState, call: ToolCall) -> ToolResult:
         args = dict(call.args or {})
         why = str(args.pop("why", "") or "")[:500]
@@ -154,8 +163,12 @@ class Loop:
                       reasoning=why, result_preview=reason)
             return ToolResult(name, {"error": f"Denied by policy: {reason}"}, call.id)
 
+        granted = self._granted_approval(name)
         decision = self.policy.check(tool=name, stage=self.case.stage, actor_role=self.case.requester.role,
-                                     counters=st.counters, case_cost_usd=self.case.cost_usd)
+                                     counters=st.counters, case_cost_usd=self.case.cost_usd,
+                                     approved=granted is not None)
+        if granted is not None and decision.verdict == "allow":
+            granted.details = {**(granted.details or {}), "consumed": True}
         if decision.verdict == "deny":
             self.step(st, kind="policy", tool_name=name, tool_args=args, result_status="denied",
                       reasoning=why, result_preview=decision.reason)
@@ -165,7 +178,7 @@ class Loop:
 
         if decision.verdict == "needs_approval":
             appr = Approval(case_id=self.case.id, kind="tool_call", title=f"Agent wants to run {name}",
-                            details={"tool": name, "args": args, "why": why},
+                            details={"tool": name, "args": args, "why": why, "stage_before": self.case.stage},
                             requested_from_role=decision.approver_role)
             self.db.add(appr)
             self.case.stage = "awaiting_approval"
@@ -293,7 +306,7 @@ def run_case(case_id: int, trigger: str, **payload: Any) -> None:
     db = SessionLocal()
     try:
         case = db.get(Case, case_id)
-        if not case or case.stage == "closed":
+        if not case or (case.stage == "closed" and trigger != "message"):
             return
         run = AgentRun(case_id=case.id, trigger=trigger, status="running")
         db.add(run)

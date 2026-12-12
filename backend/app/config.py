@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     # Where open_pr writes a patch file when no GitHub token is configured
     patches_dir: Path = REPO_ROOT / "data" / "runtime" / "patches"
     sandbox_test_timeout_s: int = 120
+    # HMAC secret for POST /api/webhooks/github (required outside APP_ENV=dev)
+    github_webhook_secret: str = ""
+
+    # Ownership: background follow-up scheduler in the API process (off in tests)
+    followup_scheduler: bool = True
 
     # Frontend build served by the API in production
     frontend_dist: Path = REPO_ROOT / "frontend" / "dist"

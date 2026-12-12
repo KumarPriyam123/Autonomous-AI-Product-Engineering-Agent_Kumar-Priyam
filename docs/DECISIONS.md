@@ -2,6 +2,39 @@
 
 Approaches considered, rejected and implemented, with the reasoning. Newest first within each phase.
 
+## Phase 5: ownership, follow-ups and learning
+
+| # | Decision | Chosen | Rejected, and why |
+| --- | --- | --- | --- |
+| 50 | Follow-up scheduler | An asyncio task in the API process runs `followups.tick` in a worker thread every `followups.tick_seconds` (policy.yaml); an admin can fire every pending follow-up at once from the Control room | Celery beat / cron: another service to deploy for a single-replica app; a cron job could not show live events |
+| 51 | Where follow-ups come from | Reconciled from case state every tick (pending approval, unanswered question, validating case, open tickets), idempotent on (case, kind, ref); the agent schedules only one-off promises (`schedule_followup`) | Asking the model to remember to chase: a forgotten chase is invisible. Hooks at every call site: easy to miss one |
+| 52 | Chasing costs | Reminders are deterministic code (notification + a note in the case), no model call | A model call per reminder: cost with no reasoning needed; the agent is still woken by the human's reply |
+| 53 | Retries and backoff | Attempt n fires `first_after_minutes x backoff^(n-1)` after the last; a failed delivery counts as an attempt and is retried on the same curve; after `max_attempts` the follow-up lapses to a human role (validation lapses close the case as "no response", reopenable) | Fixed intervals or chasing forever: either spam or silence |
+| 54 | Who confirms "solved" | Only the requester (or an admin), via `POST /api/cases/{id}/validate` or a message the agent must cite in `close_case` | The agent closing on its own reading, or an engineer closing: the requester's problem is the measure |
+| 55 | "Not solved" | Reopens to the stage that can act (investigating for bug / config, product for features), records `not_solved_reason` as a human fact, counts `reopen_count`, and wakes the agent with trigger `reopened`; the context shows a REOPENED banner | A new case: loses the investigation already done |
+| 56 | Merged PR | `POST /api/webhooks/github` (HMAC `X-Hub-Signature-256`, required outside `APP_ENV=dev`) matches the fix attempt by branch / URL and tickets by `ENG-123` in branch or title; without GitHub, an engineer uses "Mark merged" which runs the same code path | Polling GitHub: slower and needs a token for every case |
+| 57 | Ticket rules | `done` refused while a dependency is not done; `blocked` needs a reason and alerts the PM; all tickets done moves the case to validating automatically | Free status edits: "done" with unfinished dependencies would mislead the requester |
+| 58 | Feedback to learning | A thumbs-down with a correction, or a classification override, writes a `lesson` knowledge item (authority 60, with person and case as provenance); the context builder shows the top 3 lessons for the case. Confirmed resolutions become `resolved_case` precedent | Fine-tuning or prompt edits from feedback: slow, opaque, and not reversible per item. Lessons are searchable, traceable and deletable |
+| 59 | Lesson authority | 60: above chat and wiki notes, below policy (80+) and regulation (95); the prompt says a current rule wins | Treating a correction as truth: one person's correction could override a compliance rule |
+| 60 | Requester memory | `remember_about_requester` stores stable preferences in `users.profile` with the case and message they came from; directory fields and anything that looks like an identifier or sensitive detail are refused; people see and delete what is remembered | Storing everything the model thinks is useful: privacy risk and stale assumptions |
+| 61 | Insights | Computed on request from cases, `agent_steps`, feedback and follow-ups (no metrics store) | A metrics pipeline: unnecessary at this volume; numbers stay consistent with the trace |
+
+## Phase 4: product requirement management
+
+| # | Decision | Chosen | Rejected, and why |
+| --- | --- | --- | --- |
+| 39 | Source of requirements | PRD requirements are rebuilt from the `decisions` table on every version; the model writes the narrative sections only | Letting the model write the requirement list: it could add or drop an agreed item without anyone noticing |
+| 40 | Who can agree | A decision is `agreed` only when the case requester, a PM or an approver said so in a message the agent cites (`source_message_id`); anything else stays `proposed` | Trusting the model's status: "never invent requirements" would be a prompt wish, not a rule |
+| 41 | Contradictions | `propose_decision` refuses a statement that differs from an agreed decision on the same topic; the agent must call `raise_conflict`, which keeps the agreed decision active, records the new input as a proposal and notifies PM, approver and both sides | Updating the decision (last writer wins) or asking the model to "be careful": Scenario 4 is exactly the silent overwrite |
+| 42 | Resolving conflicts | Only people (`conflict.resolve`: PM, approver, admin), through the API: keep the agreed decision, accept the new input, or write a combined one. Losing decisions become `superseded` / `rejected`, never deleted; the agent is woken to update the PRD | An agent tool to resolve: the agent would be judging between its own stakeholders |
+| 43 | Topic matching | Contradiction detection by exact topic key; the agent sees every agreed topic in its context and picks the key | Semantic matching in code: fuzzy and hard to explain; a wrong topic is visible in the decision log and the PM can fix it |
+| 44 | PRD versions | New row per version; an approved version stays `approved` (the signed record) even when a newer draft exists; a draft replaced by another draft becomes `superseded`; omitted sections carry over, an explicit empty list clears one | Editing one PRD in place: no diff, no record of what was signed |
+| 45 | Approval gate | `request_approval` is refused while conflicts are open or without agreed requirements, a success metric and acceptance criteria; approving with open conflicts is refused too; a new version expires a pending approval | Approving whatever the model sends: an approver could sign a PRD that silently includes an unresolved disagreement |
+| 46 | Tickets | Only from an approved PRD with no open conflict and no unapproved change to the agreed requirements; dependencies by ticket key | Tickets straight from the conversation: work would start on undecided requirements |
+| 47 | Approval decisions | Only the requested role (or admin) decides; the case returns to the stage it left; the agent is woken with trigger `approval`. Policy-gated tool calls (`needs_approval`) now resume: one approved approval allows exactly one call of that tool | Any approver for anything: weakens the separation of duties the RBAC table encodes |
+| 48 | Scenario 4 seed | CR-1004 is seeded on first start: approved PRD v1 (daily CSV, agreed with Rahul, approved by Meera), two tickets, Priya as stakeholder; new cases number from the highest key | Seeding only in the demo replay: a reviewer with a real key could not try Scenario 4 live |
+| 49 | Multiple stakeholders | Participants can post on a case; the transcript labels every message with author, role and team, and the agent addresses the person who wrote | Separate cases per stakeholder: the conflict would never be visible in one place |
+
 ## Phase 3: bug investigation and resolution
 
 | # | Decision | Chosen | Rejected, and why |

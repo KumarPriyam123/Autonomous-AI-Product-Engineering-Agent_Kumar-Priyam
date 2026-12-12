@@ -5,6 +5,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { cn, ROLE_LABEL } from '@/lib/utils'
+import { NotificationBell } from './ownership'
 import { Avatar, Button, Wordmark } from './ui'
 
 interface NavItem {
@@ -13,14 +14,15 @@ interface NavItem {
   icon: typeof Inbox
   permission?: string
   soon?: boolean
+  badge?: 'inbox'
 }
 
 const NAV: NavItem[] = [
   { to: '/cases', label: 'Cases', icon: Inbox },
-  { to: '/approvals', label: 'Approvals', icon: CheckSquare, soon: true },
-  { to: '/tickets', label: 'Tickets', icon: Ticket, soon: true },
+  { to: '/approvals', label: 'Approvals', icon: CheckSquare, badge: 'inbox' },
+  { to: '/tickets', label: 'Tickets', icon: Ticket },
   { to: '/knowledge', label: 'Knowledge', icon: BookOpen, permission: 'knowledge.read' },
-  { to: '/insights', label: 'Insights', icon: LayoutDashboard, permission: 'metrics.read', soon: true },
+  { to: '/insights', label: 'Insights', icon: LayoutDashboard, permission: 'metrics.read' },
   { to: '/evals', label: 'Evaluations', icon: FlaskConical, permission: 'eval.run', soon: true },
   { to: '/control', label: 'Control room', icon: ShieldAlert, permission: 'faults.manage' },
 ]
@@ -29,13 +31,15 @@ export default function AppShell() {
   const { user, logout, can } = useAuth()
   const navigate = useNavigate()
   const { data: health } = useQuery({ queryKey: ['health'], queryFn: api.health, staleTime: 60_000 })
+  const { data: inbox } = useQuery({ queryKey: ['inbox'], queryFn: api.inbox, refetchInterval: 20_000, enabled: !!user })
   if (!user) return null
 
   return (
     <div className="flex h-full">
       <aside className="hidden w-[248px] shrink-0 flex-col border-r border-line bg-[#0b0b0f] md:flex">
-        <div className="px-4 pb-3 pt-4">
+        <div className="flex items-center justify-between px-4 pb-3 pt-4">
           <Wordmark />
+          <NotificationBell />
         </div>
         <div className="px-3">
           <Button className="w-full justify-center" icon={<Plus className="h-4 w-4" />} onClick={() => navigate('/cases/new')}>
@@ -58,6 +62,11 @@ export default function AppShell() {
               <n.icon className="h-4 w-4" />
               <span className="flex-1">{n.label}</span>
               {n.soon && <span className="rounded bg-white/[0.05] px-1.5 text-[10px] font-medium text-fg-subtle">soon</span>}
+              {n.badge === 'inbox' && !!inbox?.total && (
+                <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-warn/90 px-1 font-mono text-[10.5px] font-semibold text-black" aria-label={`${inbox.total} waiting`}>
+                  {inbox.total}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

@@ -67,6 +67,7 @@ class CaseSummaryOut(ORM):
     stage: str
     type: str
     priority: str
+    reopen_count: int = 0
     requester: UserOut
     agent_busy: bool
     cost_usd: float
@@ -124,6 +125,10 @@ class CaseDetailOut(CaseSummaryOut):
     messages: list[MessageOut] = []
     classifications: list[ClassificationOut] = []
     facts: list[FactOut] = []
+    closed_at: datetime | None = None
+    reopen_count: int = 0
+    # What the agent remembers about the requester (shown to the requester and to staff)
+    requester_memory: list[dict[str, Any]] = []
 
 
 class EvidenceOut(ORM):
@@ -207,3 +212,178 @@ class FaultIn(BaseModel):
     name: str
     enabled: bool
     params: dict[str, Any] | None = None
+
+
+# ------------------------------------------------------------------ product (PRD, decisions, conflicts)
+class UserRef(BaseModel):
+    id: int
+    name: str
+    role: str
+    team: str
+    avatar_color: str
+
+
+class DecisionOut(ORM):
+    id: int
+    topic: str
+    statement: str
+    status: str
+    source_user: UserRef | None = None
+    source_message_id: int | None
+    approved_by: UserRef | None = None
+    supersedes_id: int | None
+    rationale: str
+    created_at: datetime
+
+
+class PrdOut(ORM):
+    id: int
+    version: int
+    title: str
+    body: dict[str, Any]
+    status: str
+    approved_by: UserRef | None = None
+    approved_at: datetime | None
+    created_at: datetime
+
+
+class ConflictOut(ORM):
+    id: int
+    case_id: int
+    topic: str
+    summary: str
+    suggestion: str
+    status: str
+    outcome: str
+    resolution: str
+    existing: DecisionOut
+    incoming: DecisionOut
+    winning: DecisionOut | None = None
+    resolved_by: UserRef | None = None
+    resolved_at: datetime | None
+    created_at: datetime
+    case_key: str = ""
+    case_title: str = ""
+
+
+class ApprovalOut(ORM):
+    id: int
+    case_id: int
+    kind: str
+    title: str
+    details: dict[str, Any]
+    requested_from_role: str
+    status: str
+    decided_by: UserRef | None = None
+    reason: str
+    created_at: datetime
+    decided_at: datetime | None
+    case_key: str = ""
+    case_title: str = ""
+    requester: UserRef | None = None
+    can_decide: bool = False
+    prd: PrdOut | None = None
+
+
+class TicketOut(ORM):
+    id: int
+    key: str
+    title: str
+    description: str
+    acceptance_criteria: list[str]
+    status: str
+    depends_on: list[str] = []
+    # dependencies that are not done yet, e.g. [{"key": "ENG-101", "status": "in_progress"}]
+    waiting_on: list[dict[str, str]] = []
+    blocked_reason: str = ""
+    external_ref: str = ""
+    assignee: UserRef | None = None
+    prd_version: int | None = None
+    case_id: int | None = None
+    case_key: str = ""
+    case_title: str = ""
+    case_stage: str = ""
+    created_at: datetime
+    updated_at: datetime | None = None
+
+
+class TicketUpdateIn(BaseModel):
+    status: str | None = None
+    blocked_reason: str | None = Field(default=None, max_length=500)
+    assignee_id: int | None = None
+    external_ref: str | None = Field(default=None, max_length=200)
+
+
+class ValidateIn(BaseModel):
+    solved: bool
+    comment: str = Field(default="", max_length=2000)
+
+
+class ReopenIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+class FeedbackIn(BaseModel):
+    target_type: str = Field(pattern=r"^(message|classification)$")
+    target_id: int
+    verdict: str = Field(pattern=r"^(up|down|correction)$")
+    correction: str = Field(default="", max_length=2000)
+
+
+class FeedbackOut(ORM):
+    id: int
+    target_type: str
+    target_id: int
+    verdict: str
+    correction: str
+    created_at: datetime
+
+
+class FollowupOut(ORM):
+    id: int
+    case_id: int
+    kind: str
+    target_role: str
+    target_user_id: int | None
+    ref: str
+    message: str
+    due_at: datetime
+    status: str
+    attempts: int
+    max_attempts: int
+    last_attempt_at: datetime | None
+    result: str
+    created_by: str
+    created_at: datetime
+    case_key: str = ""
+    case_title: str = ""
+    target_name: str = ""
+
+
+class FixMarkIn(BaseModel):
+    action: str = Field(pattern=r"^(merged|closed)$")
+
+
+class ProductOut(BaseModel):
+    prds: list[PrdOut]
+    decisions: list[DecisionOut]
+    conflicts: list[ConflictOut]
+    approvals: list[ApprovalOut]
+    tickets: list[TicketOut]
+
+
+class PrdDiffOut(BaseModel):
+    from_version: int
+    to_version: int
+    sections: list[dict[str, Any]]
+
+
+class ConflictResolveIn(BaseModel):
+    outcome: str = Field(pattern="^(keep_existing|accept_new|combine)$")
+    rationale: str = Field(min_length=5, max_length=1500)
+    statement: str = Field(default="", max_length=600)
+
+
+class ApprovalDecideIn(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+    reason: str = Field(default="", max_length=1500)

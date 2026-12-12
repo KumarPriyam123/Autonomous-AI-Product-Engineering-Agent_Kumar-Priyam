@@ -32,6 +32,13 @@ RECLASSIFIABLE_STAGES = {"intake", "classifying", "investigating", "product"}
 LABELS = ["bug", "feature", "enhancement", "config", "duplicate"]
 
 
+def next_case_key(db: Session) -> str:
+    """CR-1001, CR-1002... Based on the highest key, so seeded cases (CR-1004) never collide."""
+    nums = [int(k.split("-")[1]) for k in db.execute(select(Case.key).where(Case.key.like("CR-%"))).scalars()
+            if k.split("-")[1].isdigit()]
+    return f"CR-{max(nums, default=1000) + 1}"
+
+
 def message_payload(msg: Message) -> dict[str, Any]:
     return MessageOut.model_validate(msg).model_dump(mode="json")
 

@@ -37,11 +37,11 @@ Sign in with any demo persona (password `demo1234` for all):
 
 | Persona | Role | Use it to |
 | --- | --- | --- |
-| Priya Sharma | requester (Ops) | raise issues, answer the agent, confirm fixes |
-| Rahul Verma | requester (Finance) | the second stakeholder in conflicting-requirement demos |
+| Priya Sharma | requester (Ops) | raise issues, answer the agent, confirm fixes; ask for hourly Excel on CR-1004 to trigger a conflict |
+| Rahul Verma | requester (Finance) | owns CR-1004 (approved daily CSV export); the other side in the conflict demo |
 | Ananya Iyer | product manager | shape PRDs, resolve conflicts, override classifications |
 | Vikram Rao | engineer | review fix PRs, take escalations |
-| Meera Nair | approver | approve PRDs |
+| Meera Nair | approver | approve PRDs in the approvals inbox |
 | Arjun Mehta | compliance | own regulatory rules (calling hours) |
 | Platform Admin | admin | fault injection, audit verification, evals |
 
@@ -50,8 +50,10 @@ Sign in with any demo persona (password `demo1234` for all):
 ```bash
 make test        # platform tests (fake LLM, no key needed) + CollectX sandbox tests
 
-# No Gemini key yet? Replay Scenarios 1, 3, 5 with scripted model decisions (real tools and tests):
-cd backend && LLM_PROVIDER=fake python -m app.demo.replay   # add 'emi --forced-failure' for the escalation path
+# No Gemini key yet? Replay the five scenarios with scripted model decisions (real tools, rules and tests):
+cd backend && LLM_PROVIDER=fake python -m app.demo.replay   # or pick: dashboard productivity calling_hours conflict emi
+                                                            # add 'emi --forced-failure' for the escalation path
+cd backend && LLM_PROVIDER=fake python -m app.demo.replay ownership   # all five, then merge / validate / tickets / feedback / memory / follow-ups
 ```
 
 ## Configuration
@@ -66,6 +68,8 @@ All settings are environment variables; see [.env.example](.env.example). The im
 | `LLM_MODEL_CHEAP` | `gemini-3.5-flash-lite` | Summaries, fact extraction, duplicate checks |
 | `DATABASE_URL` | SQLite file | Any SQLAlchemy URL; PostgreSQL for deployment |
 | `GITHUB_TOKEN` | (empty) | Lets the agent open real PRs against `sandbox/collectx` |
+| `GITHUB_WEBHOOK_SECRET` | (empty) | HMAC secret for `POST /api/webhooks/github` (pull_request events); required outside `APP_ENV=dev` |
+| `FOLLOWUP_SCHEDULER` | `true` | Background follow-up loop; timings live in `backend/app/agent/policy.yaml` (`followups:`) |
 
 ## Documentation
 

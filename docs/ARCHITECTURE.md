@@ -39,7 +39,7 @@ next action and a deterministic **policy engine** decides whether it is allowed,
    they replace. Nothing is silently overwritten; history is auditable and revisable.
 4. **No production writes exist.** There is no tool that changes production. Fixes land only as pull requests.
 
-## Components (status after Phase 3)
+## Components (status after Phase 5)
 
 | Component | File(s) | Status |
 | --- | --- | --- |
@@ -63,7 +63,17 @@ next action and a deterministic **policy engine** decides whether it is allowed,
 | Investigation tools | `agent/tools/investigation.py` | done: query_logs, query_db_readonly, call_api_readonly, search_code, read_file, get_config, get_config_history, get_business_rule, add/update_hypothesis, conclude_investigation |
 | Fix tools | `agent/tools/fixing.py`, `integrations/github.py` | done: propose_fix, run_tests, open_pr (GitHub REST or local patch), automatic escalation after the last failed attempt |
 | Investigation API + UI | `GET /api/cases/{id}/investigation`, `frontend/src/components/investigation.tsx` | done: hypothesis board, evidence cards, fix attempts with diff and test output, finding and PR cards in chat |
-| Scripted demo | `backend/app/demo/` | done: offline replay of Scenarios 1, 3, 5 |
+| Product rules | `agent/product.py` | done: decisions (proposed / agreed, who may agree), conflicts, PRD versions rebuilt from decisions, approval and ticket preconditions, PRD diff |
+| Product tools | `agent/tools/product.py` | done: propose_decision, raise_conflict, update_prd, request_approval, create_ticket |
+| Product API | `api/product.py` | done: `GET /api/cases/{id}/product`, `GET /api/cases/{id}/prd/diff`, `GET /api/conflicts`, `POST /api/conflicts/{id}/resolve`, `GET /api/approvals`, `POST /api/approvals/{id}/decide`, `GET /api/inbox/summary` |
+| Product UI | `frontend/src/components/product.tsx`, `pages/Approvals.tsx` | done: PRD document with versions and diff, decision log, conflict resolution, tickets, approvals inbox, chat cards |
+| Lifecycle | `agent/lifecycle.py` | done: validation (solved closes, not solved reopens with the reason), ticket status with dependency and blocker rules, PR merged / closed handling |
+| Follow-up scheduler | `agent/followups.py`, `main.py` (`_followup_scheduler`) | done: reconcile from state, settle, remind with exponential backoff, retry failed deliveries, lapse to a human role |
+| Learning | `agent/learning.py` | done: feedback -> lessons (in retrieval and context), confirmed resolutions -> precedent, requester memory with provenance and forget |
+| Ownership tools | `agent/tools/ownership.py` | done: schedule_followup, update_ticket, close_case, reopen_case, remember_about_requester |
+| Ownership API | `api/ownership.py`, `api/insights.py` | done: validate, reopen, tickets, follow-ups (+ run now), GitHub webhook, fix "mark merged", feedback, my memory, notification summary / read-all, insights |
+| Ownership UI | `components/ownership.tsx`, `pages/Tickets.tsx`, `pages/Insights.tsx` | done: tickets board and drawer, validation card, follow-up and lifecycle events in chat, thumbs + corrections, follow-ups and memory in the case inspector, notification bell, insights, scheduler card in the Control room |
+| Scripted demo | `backend/app/demo/` | done: offline replay of all five scenarios (`scripted.py`, `product_flows.py`), Phase 5 story (`ownership_flow.py`); CR-1004 seed (`product_seed.py`) |
 | Sandbox app | `sandbox/collectx/` | done |
 | Web app | `frontend/` | shell + core screens; more per phase |
 
@@ -96,6 +106,50 @@ Classification is append-only: each call writes a new version, links the previou
 posts an inline system message, and moves the case to the next stage. A human override
 (`POST /api/cases/{id}/classification/override`, permission `classification.override`) is stored the same way plus a
 `feedback` row; the agent may only overturn it with new evidence.
+
+## Product path (Phase 4)
+
+```
+feature / enhancement -> stage product
+  problem, users, workaround, impact, metric first (tools before questions: knowledge, read replica)
+  propose_decision  -> proposed (agent idea or unconfirmed ask)
+                    -> agreed only with a cited message from the requester, a PM or an approver
+                    -> refused if it contradicts an agreed decision  => raise_conflict
+  raise_conflict    -> conflicts row (open), new input kept as a proposal, agreed one stays active,
+                       PM + approver + both sides notified, conflict card in chat
+  PM / approver     -> POST /api/conflicts/{id}/resolve: keep_existing | accept_new | combine
+                       (losers superseded / rejected, never deleted) -> agent woken (conflict_resolved)
+  update_prd        -> new version: narrative from the model, requirements / proposed / conflicts from the table
+  request_approval  -> refused with open conflicts, no agreed requirement, metric or acceptance criteria
+                       -> approvals row, stage awaiting_approval, end of turn
+  approver          -> POST /api/approvals/{id}/decide -> PRD approved (or changes requested), stage restored,
+                       agent woken (approval)
+  create_ticket     -> only from an approved PRD with no open conflict -> stage tracking
+```
+
+The same rules apply in `tracking` and `awaiting_approval`: input that arrives while work is in flight still goes
+through decisions and conflicts, and changed requirements need a new approved version before new tickets.
+
+## Ownership and learning (Phase 5)
+
+```
+every 30 s (or "Run now")   followups.tick
+  reconcile   pending approval      -> chase_approval  (to the approver role)
+              unanswered question   -> ask_info        (to the requester)
+              case in validating    -> validate_fix    (to the requester)
+              tracking + open ticket-> check_ticket    (blocked -> PM, no movement -> engineering)
+  settle      condition met (decided, replied, moved on, all done) -> done
+  act         due -> notification + note in the case, attempts += 1, next due = first x backoff^attempts
+              delivery error -> counted, retried on the same curve
+  lapse       attempts exhausted -> handed to lapse_to_role (validation: closed as "no response")
+
+fix PR merged (webhook / Mark merged) or every ticket done -> validating -> "Is it solved for you?"
+  requester: Solved      -> closed, resolution saved as resolved_case precedent
+             Not solved  -> reopened (investigating / product), not_solved_reason fact, agent woken
+feedback: thumbs-down + correction, classification override -> lesson (knowledge, authority 60)
+          -> "Lessons from past human feedback" in the context of similar cases
+remember_about_requester -> users.profile {value, case, message} -> shown in every later case, never re-asked
+```
 
 ## Data model
 

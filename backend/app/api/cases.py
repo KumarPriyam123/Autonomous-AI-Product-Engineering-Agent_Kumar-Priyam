@@ -6,10 +6,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from ..agent import actions
+from ..agent import actions, learning
 from ..agent.dispatch import dispatch
 from ..agent.policy import get_policy
 from ..core import audit, events
@@ -52,8 +52,7 @@ DB = Annotated[Session, Depends(get_db)]
 
 
 def _next_key(db: Session) -> str:
-    n = db.execute(select(func.count(Case.id))).scalar() or 0
-    return f"CR-{1001 + n}"
+    return actions.next_case_key(db)
 
 
 def can_view(db: Session, user: User, case: Case) -> bool:
@@ -112,6 +111,9 @@ def get_case(case_id: int, db: DB, user: CurrentUser) -> CaseDetailOut:
     out.messages = [MessageOut.model_validate(m) for m in msgs]
     out.classifications = [ClassificationOut.model_validate(c) for c in cls]
     out.facts = [FactOut.model_validate(f) for f in facts]
+    if user.id == case.requester_id or has_permission(user.role, "case.read_all"):
+        out.requester_memory = [{"key": k, **(v if isinstance(v, dict) else {"value": str(v)})}
+                                for k, v in (case.requester.profile or {}).items()]
     return out
 
 
@@ -147,9 +149,14 @@ def override_classification(case_id: int, body: ClassificationOverrideIn, db: DB
         decided_by="human", actor_name=user.name, actor_id=user.id,
         emit=lambda ev, data: pending.append((ev, data)),
     )
-    db.add(Feedback(case_id=case.id, target_type="classification", target_id=prev.id if prev else row.id,
-                    user_id=user.id, verdict="correction",
-                    correction=f"{prev.label if prev else 'unclassified'} -> {body.label}: {body.reason}"))
+    fb = Feedback(case_id=case.id, target_type="classification", target_id=prev.id if prev else row.id,
+                  user_id=user.id, verdict="correction",
+                  correction=f"{prev.label if prev else 'unclassified'} -> {body.label}: {body.reason}")
+    db.add(fb)
+    db.flush()
+    if prev:  # a human correction of the agent's call is a lesson for similar future requests
+        learning.lesson_from_override(db, case, user, old=prev.label, new=body.label, reason=body.reason,
+                                      feedback_id=fb.id)
     db.commit()
     db.refresh(row)
     for ev, data in pending:

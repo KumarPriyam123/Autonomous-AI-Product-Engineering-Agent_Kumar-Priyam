@@ -17,7 +17,7 @@ from ... import sandbox
 from ...core import audit
 from ...knowledge import search as ksearch
 from ...models import Evidence, Hypothesis
-from .. import actions
+from .. import actions, lifecycle
 from ..policy import get_policy
 from .registry import ToolContext, ToolError, tool
 
@@ -341,11 +341,19 @@ def conclude_investigation(ctx: ToolContext, a: ConcludeArgs) -> dict:
                         source_type="evidence", source_ref=f"hypothesis:{h.id}")
     ev = list(ctx.db.execute(select(Evidence).where(Evidence.id.in_(h.evidence_for or [0]))).scalars())
     stage_from = ctx.case.stage
-    ctx.case.stage = "fixing" if a.outcome == "fix_code" else "validating"
+    stage_to = "fixing" if a.outcome == "fix_code" else "validating"
+    if a.outcome == "fix_code":
+        ctx.case.stage = stage_to
     actions.post_message(ctx.db, ctx.case, a.message, emit=ctx.emit, meta={
         "kind": "finding", "outcome": a.outcome, "root_cause": a.root_cause, "hypothesis_id": h.id,
         "evidence": [{"id": e.id, "tool": e.tool, "summary": e.summary} for e in ev],
-        "next_steps": a.next_steps, "stage_from": stage_from, "stage_to": ctx.case.stage})
+        "next_steps": a.next_steps, "stage_from": stage_from, "stage_to": stage_to})
+    if a.outcome == "no_code_change":  # nothing to build: ask the requester whether the answer resolves it
+        if not lifecycle.move_to_validating(ctx.db, ctx.case, emit=ctx.emit, ask=(
+                "Does this answer it for you? If the explanation above resolves your problem, mark it **Solved**. "
+                "If something still doesn't add up, choose **Not solved** and tell me what, in your own words."),
+                reason="No code change is needed: the behaviour comes from the rule and settings in my finding above."):
+            ctx.case.stage = stage_to
     audit.record(ctx.db, action="investigation.concluded", actor_type="agent", case_id=ctx.case.id,
                  payload={"outcome": a.outcome, "hypothesis_id": h.id, "root_cause": a.root_cause[:300]})
     ctx.emit("case.updated", actions.case_payload(ctx.case))

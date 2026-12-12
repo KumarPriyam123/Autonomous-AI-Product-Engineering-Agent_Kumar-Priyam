@@ -68,6 +68,11 @@ const TOOL_META: Record<string, { label: string; live: string; icon: typeof Brai
   propose_fix: { label: 'Proposed a fix', live: 'Writing a fix', icon: Wrench },
   run_tests: { label: 'Ran the test suite', live: 'Running the test suite', icon: FlaskConical },
   open_pr: { label: 'Opened a pull request', live: 'Opening a pull request', icon: GitPullRequest },
+  propose_decision: { label: 'Recorded a decision', live: 'Recording a product decision', icon: Scale },
+  raise_conflict: { label: 'Raised a conflict', live: 'Flagging a conflict with an agreed decision', icon: GitCompareArrows },
+  update_prd: { label: 'Wrote a new PRD version', live: 'Updating the PRD', icon: FileText },
+  request_approval: { label: 'Requested approval', live: 'Sending the PRD for approval', icon: ShieldCheck },
+  create_ticket: { label: 'Created a ticket', live: 'Creating engineering tickets', icon: Tag },
 }
 
 export function stepTitle(s: Step): string {
