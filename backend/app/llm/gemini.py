@@ -13,6 +13,8 @@ from google.genai import types
 
 from .base import LLMResponse, ToolCall, ToolSpec, Turn, Usage
 
+FOREIGN_SIGNATURE = b"skip_thought_signature_validator"
+
 
 class GeminiProvider:
     name = "gemini"
@@ -41,7 +43,10 @@ class GeminiProvider:
                 if t.text:
                     parts.append(types.Part(text=t.text))
                 for c in t.tool_calls:
-                    parts.append(types.Part(function_call=types.FunctionCall(name=c.name, args=c.args, id=c.id or None)))
+                    # A call made by another model (fallback provider) has no Gemini thought signature; Gemini's
+                    # documented placeholder lets it be replayed instead of rejecting the whole request.
+                    parts.append(types.Part(function_call=types.FunctionCall(name=c.name, args=c.args, id=c.id or None),
+                                            thought_signature=FOREIGN_SIGNATURE))
                 contents.append(types.Content(role="model", parts=parts or [types.Part(text=" ")]))
             elif t.role == "tool":
                 contents.append(
