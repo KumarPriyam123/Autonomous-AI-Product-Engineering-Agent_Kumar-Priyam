@@ -45,6 +45,10 @@ param githubWebhookSecret string
 @description('Optional: lets the agent open real PRs against sandbox/collectx. Empty = save patches instead.')
 param githubToken string = ''
 
+@secure()
+@description('Optional: NVIDIA NIM key (build.nvidia.com) for the "nim:" fallback models. Empty = Gemini only.')
+param nvidiaApiKey string = ''
+
 param githubRepo string = 'KumarPriyam123/Autonomous-AI-Product-Engineering-Agent_Kumar-Priyam'
 
 @description('Gemini models; override if your tier lacks one.')
@@ -176,7 +180,7 @@ var secretValues = union({
   'jwt-secret': jwtSecret
   'database-url': databaseUrl
   'github-webhook-secret': githubWebhookSecret
-}, empty(githubToken) ? {} : { 'github-token': githubToken })
+}, empty(githubToken) ? {} : { 'github-token': githubToken }, empty(nvidiaApiKey) ? {} : { 'nvidia-api-key': nvidiaApiKey })
 
 resource secrets 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = [for s in items(secretValues): {
   parent: vault
@@ -225,7 +229,9 @@ var baseEnv = [
   { name: 'GITHUB_WEBHOOK_SECRET', secretRef: 'github-webhook-secret' }
   { name: 'FOLLOWUP_SCHEDULER', value: 'true' }
 ]
-var appEnv = concat(baseEnv, empty(githubToken) ? [] : [{ name: 'GITHUB_TOKEN', secretRef: 'github-token' }])
+var appEnv = concat(baseEnv,
+  empty(githubToken) ? [] : [{ name: 'GITHUB_TOKEN', secretRef: 'github-token' }],
+  empty(nvidiaApiKey) ? [] : [{ name: 'NVIDIA_API_KEY', secretRef: 'nvidia-api-key' }])
 
 resource app 'Microsoft.App/containerApps@2024-03-01' = if (deployApp) {
   name: names.app

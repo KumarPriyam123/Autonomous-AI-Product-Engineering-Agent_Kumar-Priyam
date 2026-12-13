@@ -60,8 +60,9 @@ It generates the Postgres password, the JWT secret and the GitHub webhook secret
 settings; it is idempotent.
 
 Options (environment variables): `AZ_SUBSCRIPTION`, `AZ_RESOURCE_GROUP`, `AZ_LOCATION`, `AZ_PREFIX` (3-12 chars),
-`IMAGE_TAG`, `GITHUB_TOKEN` (lets the agent open real PRs on `sandbox/collectx`; without it fixes are saved as
-patches), `LLM_MODEL_AGENT` / `LLM_MODEL_STRONG` / `LLM_MODEL_CHEAP`.
+`IMAGE_TAG`, `NVIDIA_API_KEY` (NVIDIA NIM fallback models; without it the app uses Gemini only), `GITHUB_TOKEN`
+(lets the agent open real PRs on `sandbox/collectx`; without it fixes are saved as patches). The script asks for both
+keys with hidden input when they are not set (Enter skips) and does not save them, so give them on every run, `LLM_MODEL_AGENT` / `LLM_MODEL_STRONG` / `LLM_MODEL_CHEAP`.
 
 On first start the app creates its tables, seeds the demo personas (password `demo1234`), the knowledge base and
 CR-1004, and imports the committed eval results so the Evaluations screen is not empty.

@@ -13,7 +13,9 @@
 #   IMAGE_TAG         image tag                (default: git short SHA)
 #   GHCR_IMAGE        public image to run when `az acr build` is blocked
 #                     (default: ghcr.io/<repo owner>/credresolve, published by .github/workflows/publish-image.yml)
-#   GITHUB_TOKEN      lets the agent open real PRs on sandbox/collectx (optional)
+#   NVIDIA_API_KEY    NVIDIA NIM key for the "nim:" fallback models (optional; asked for if missing, Enter skips)
+#   GITHUB_TOKEN      lets the agent open real PRs on sandbox/collectx (optional; asked for if missing, Enter skips)
+#                     Optional keys are not saved anywhere: give them on every run, or the app runs without them.
 #   POSTGRES_PASSWORD / JWT_SECRET / GITHUB_WEBHOOK_SECRET
 #                     reuse existing values; otherwise new random ones are generated and saved to
 #                     deploy/azure/.secrets.env (git-ignored) so a re-run keeps them stable.
@@ -68,6 +70,17 @@ if [[ -z "${GEMINI_API_KEY:-}" ]]; then
   printf '  Key received (%s characters).\n' "${#GEMINI_API_KEY}"
 fi
 [[ -n "${GEMINI_API_KEY:-}" ]] || die "GEMINI_API_KEY is required."
+ask_optional() {   # $1 variable name, $2 label
+  local value="${!1:-}"
+  if [[ -z "$value" ]]; then
+    printf '\n  Optional: paste your %s and press Enter, or just press Enter to skip.\n' "$2"
+    read -rsp "  $2 (input hidden): " value; echo
+    printf -v "$1" '%s' "$value"
+  fi
+  if [[ -n "$value" ]]; then printf '  %s received (%s characters).\n' "$2" "${#value}"; else printf '  Skipped %s.\n' "$2"; fi
+}
+ask_optional NVIDIA_API_KEY "NVIDIA API key"
+ask_optional GITHUB_TOKEN "GitHub token (lets the agent open real PRs)"
 # `tr` is killed by SIGPIPE once `head` has enough; with pipefail that used to end the script silently here.
 rand() { (set +o pipefail; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c "$1"); }
 POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-Pg$(rand 30)}"   # letters+digits only: safe inside a URL
@@ -85,6 +98,7 @@ params=(
   prefix="$PREFIX" location="$LOCATION"
   geminiApiKey="$GEMINI_API_KEY" postgresPassword="$POSTGRES_PASSWORD" jwtSecret="$JWT_SECRET"
   githubWebhookSecret="$GITHUB_WEBHOOK_SECRET" githubToken="${GITHUB_TOKEN:-}"
+  nvidiaApiKey="${NVIDIA_API_KEY:-}"
 )
 [[ -n "${LLM_MODEL_AGENT:-}" ]] && params+=(modelAgent="$LLM_MODEL_AGENT")
 [[ -n "${LLM_MODEL_STRONG:-}" ]] && params+=(modelStrong="$LLM_MODEL_STRONG")
