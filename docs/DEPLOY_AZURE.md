@@ -118,6 +118,10 @@ required reviewer.
   `ghcr.io/<owner>/credresolve` on every push to `main` (it waits up to 15 minutes for the current commit's image).
   The package must be public: GitHub profile > *Packages* > `credresolve` > *Package settings* > *Change visibility*.
   The script also reads the subscription's allowed-regions policy and picks an allowed region by itself.
+- **`ExpressKeyVaultSecretsNotSupported`**: the app's secrets are plain Container Apps secrets by default (Key Vault
+  still holds a copy), because express environments refuse Key Vault references. On a regular environment you can
+  pass `keyVaultReferences=true` to the template. To rotate the Gemini key in the default mode:
+  `az containerapp secret set -g credresolve-rg -n credresolve-app --secrets gemini-api-key='...'`, then restart the revision.
 - **`LocationIsOfferRestricted` / Postgres not available in the region** (common on Azure for Students): re-run with
   `AZ_LOCATION=southindia` or `eastus`. Delete the half-created group first if the vault or server name is taken.
 - **`AuthorizationFailed` on role assignments**: your account needs Owner (or User Access Administrator) on the
