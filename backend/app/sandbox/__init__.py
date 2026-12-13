@@ -309,9 +309,6 @@ def plan_edits(edits: list[Edit]) -> dict[str, tuple[str | None, str]]:
         if r.startswith("config/"):
             raise SandboxError("Config files are not changed through code fixes. A config change needs an "
                                "owner's approval; report it instead.")
-        if r.startswith("tests/") and p.exists() and e.search and e.search not in e.replace:
-            raise SandboxError(f"{r}: existing tests may be extended but never weakened or removed. Keep the "
-                               "original text inside your replacement and add to it.")
         if r in files:
             old, cur = files[r]
         elif p.exists():
@@ -327,7 +324,26 @@ def plan_edits(edits: list[Edit]) -> dict[str, tuple[str | None, str]]:
     for r, (old, new) in files.items():
         if old == new:
             raise SandboxError(f"{r}: the edit changes nothing")
+        if r.startswith("tests/") and old is not None:
+            lost = _lost_lines(old, new)
+            if lost:
+                raise SandboxError(f"{r}: existing tests may be extended but never weakened or removed; this edit "
+                                   f"changes or drops {lost!r}. Keep every original line as it is and only add "
+                                   "new lines (for a new test, append it after the existing ones).")
     return files
+
+
+def _lost_lines(old: str, new: str) -> str | None:
+    """The first non-blank line of ``old`` that is missing from ``new`` (in order), or None if ``new`` only adds.
+
+    Compares lines, ignoring trailing whitespace, so appending a test or adding a parametrize case passes however the
+    model chose its search/replace anchor, while changing or deleting any existing line is still caught."""
+    want = [ln.rstrip() for ln in old.splitlines() if ln.strip()]
+    have = iter(ln.rstrip() for ln in new.splitlines())
+    for ln in want:
+        if not any(h == ln for h in have):
+            return ln.strip()
+    return None
 
 
 def unified_diff(files: dict[str, tuple[str | None, str]]) -> str:

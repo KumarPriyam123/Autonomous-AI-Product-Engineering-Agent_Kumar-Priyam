@@ -25,6 +25,10 @@ from .. import actions
 from ..policy import get_policy
 from .registry import ToolContext, ToolError, tool
 
+LOCAL_PATCH_NOTE = ("No GitHub token: saved a local patch, which is the normal hand-off on this server (engineering "
+                    "reviews it from the case). The case is in tracking: tell the requester, and don't escalate just "
+                    "because no hosted PR exists.")
+
 
 def max_attempts() -> int:
     return int(get_policy().budgets.get("max_fix_attempts", 3))
@@ -250,4 +254,4 @@ def open_pr(ctx: ToolContext, a: OpenPrArgs) -> dict:
     ctx.emit("fix_attempt", attempt_payload(f))
     ctx.emit("case.updated", actions.case_payload(ctx.case))
     return {"status": f.status, "pr_url": f.pr_url or None, "branch": branch, "stage": ctx.case.stage,
-            "note": None if f.pr_url else "No GitHub token: saved a local patch. Tell the requester."}
+            "note": None if f.pr_url else LOCAL_PATCH_NOTE}
