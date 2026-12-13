@@ -109,14 +109,14 @@ jobs:
         run: |
           FQDN=$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)
           for i in $(seq 1 40); do
-            # One call, read from the app itself (works on express environments too).
+            # One call, read from the app itself. Express environments report no ready revision ("None").
             read -r IMG PROV LATEST READY < <(az containerapp show -g "$RG" -n "$APP" -o tsv --query \
               "[properties.template.containers[0].image, properties.provisioningState, properties.latestRevisionName, properties.latestReadyRevisionName]" \
               | paste -sd' ' -) || true
             HEALTH=$(curl -fsS -m 10 "https://$FQDN/api/health" 2>/dev/null || true)
             echo "check $i: image=$IMG state=$PROV latest=$LATEST ready=${READY:-none} health=${HEALTH:-no answer}"
             if [ "$IMG" = "$IMAGE_REF" ] && [ "$PROV" = "Succeeded" ] \
-               && { [ -z "$READY" ] || [ "$READY" = "$LATEST" ]; } && [ -n "$HEALTH" ]; then
+               && { [ -z "$READY" ] || [ "$READY" = "None" ] || [ "$READY" = "$LATEST" ]; } && [ -n "$HEALTH" ]; then
               echo "Live: https://$FQDN (image $IMAGE_REF)"
               echo "### Deployed to Azure: https://$FQDN" >> "$GITHUB_STEP_SUMMARY"
               exit 0
