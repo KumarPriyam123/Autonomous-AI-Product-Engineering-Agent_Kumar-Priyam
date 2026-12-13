@@ -1,7 +1,8 @@
 # Deploying CredResolve to Azure
 
 One script creates everything and ships the app. Infrastructure is Bicep (`deploy/azure/main.bicep`); later code
-changes ship from GitHub Actions (`.github/workflows/deploy.yml`).
+changes ship by themselves: every merge to `main` builds a new image and rolls the app to it
+(`.github/workflows/publish-and-deploy.yml`).
 
 ```
                 ┌──────────────── resource group: credresolve-rg ────────────────┐
@@ -75,30 +76,45 @@ CR-1004, and imports the committed eval results so the Evaluations screen is not
    `https://<app>/api/webhooks/github`, content type `application/json`, secret = `GITHUB_WEBHOOK_SECRET` from
    `deploy/azure/.secrets.env`, events: *Pull requests*. Without it, engineers use "Mark merged" in the app.
 
-## Continuous deployment from GitHub (optional)
+## Automatic deploys on every merge (one-time setup, no terminal)
 
-`deploy.yml` runs after CI succeeds on `main` (or by hand) and only ships a new image; it skips itself until the
-variables below exist. It signs in with OpenID Connect, so no Azure password is stored in GitHub.
+`.github/workflows/publish-and-deploy.yml` runs on every push to `main`. It builds the image, pushes it to
+`ghcr.io/<owner>/credresolve` and then points the existing container app at the new tag. It only swaps the image, so
+the app's secrets (`GEMINI_API_KEY`, `NVIDIA_API_KEY`, ...), env vars, database and URL stay as `deploy.sh` set them.
+It signs in to Azure with OpenID Connect through a managed identity, so no Azure password is stored in GitHub, and it
+works on Azure for Students (no Entra app registration or `az acr build` needed). Until the three secrets below exist,
+the deploy job prints a notice and passes.
 
-```bash
-RG=credresolve-rg
-REPO=KumarPriyam123/Autonomous-AI-Product-Engineering-Agent_Kumar-Priyam
-SUB=$(az account show --query id -o tsv)
-APP_ID=$(az ad app create --display-name credresolve-deploy --query appId -o tsv)
-az ad sp create --id "$APP_ID" -o none
-az role assignment create --assignee "$APP_ID" --role Contributor \
-  --scope "/subscriptions/$SUB/resourceGroups/$RG" -o none
-az ad app federated-credential create --id "$APP_ID" --parameters "{
-  \"name\": \"github-production\", \"issuer\": \"https://token.actions.githubusercontent.com\",
-  \"subject\": \"repo:$REPO:environment:production\", \"audiences\": [\"api://AzureADTokenExchange\"]}"
-echo "AZURE_CLIENT_ID=$APP_ID  AZURE_TENANT_ID=$(az account show --query tenantId -o tsv)  AZURE_SUBSCRIPTION_ID=$SUB"
-az acr list -g $RG --query "[0].name" -o tsv     # -> AZURE_ACR_NAME
-```
+**1. Create the identity (Azure portal)**
+1. Search **Managed Identities** → **Create**. Resource group `credresolve-rg`, region `East Asia`, name
+   `credresolve-deploy` → **Review + create** → **Create** → **Go to resource**.
+2. On its **Overview**, copy **Client ID**, **Subscription ID** (or from the subscription page) and note them.
 
-In GitHub, *Settings → Secrets and variables → Actions*: secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
-`AZURE_SUBSCRIPTION_ID`; variables `AZURE_RESOURCE_GROUP` (`credresolve-rg`), `AZURE_ACR_NAME`,
-`AZURE_CONTAINERAPP_NAME` (`credresolve-app`). The job uses the `production` environment, where you can add a
-required reviewer.
+**2. Let GitHub sign in as it**
+1. In the identity: **Settings → Federated credentials → Add credential**.
+2. Scenario **GitHub Actions deploying Azure resources**. Organization `KumarPriyam123`, Repository
+   `Autonomous-AI-Product-Engineering-Agent_Kumar-Priyam`, Entity **Environment**, Environment `production`,
+   name `github-production` → **Add**.
+
+**3. Let it update the app**
+1. Open resource group `credresolve-rg` → **Access control (IAM) → Add → Add role assignment**.
+2. Role tab: **Privileged administrator roles** → **Contributor** → Next. Members tab: **Managed identity** →
+   **Select members** → Managed identity `credresolve-deploy` → **Select** → **Review + assign** (twice).
+
+**4. Tenant ID**: search **Microsoft Entra ID** → Overview → copy **Tenant ID**.
+
+**5. GitHub secrets**: repo **Settings → Secrets and variables → Actions → New repository secret**, three times:
+`AZURE_CLIENT_ID` (step 1), `AZURE_TENANT_ID` (step 4), `AZURE_SUBSCRIPTION_ID` (step 1).
+If your resource group or app is not `credresolve-rg` / `credresolve-app`, add **Variables**
+`AZURE_RESOURCE_GROUP` / `AZURE_CONTAINERAPP_NAME`.
+
+**6. Try it**: repo **Actions → Publish and deploy → Run workflow** (branch `main`). The run summary prints the live
+URL. From then on every merged PR deploys itself; you can add a required reviewer to the `production` environment
+(*Settings → Environments*) if you want to approve each deploy.
+
+If the GitHub package `credresolve` is private, Azure cannot pull it: GitHub profile → *Packages* → `credresolve` →
+*Package settings* → *Change visibility* → Public. A failed rollout leaves the previous revision serving; the
+container app's **Log stream** and **Revisions and replicas** pages show why.
 
 ## Operating it
 
@@ -107,17 +123,21 @@ required reviewer.
 | Live logs | `az containerapp logs show -g credresolve-rg -n credresolve-app --follow` |
 | Rotate the Gemini key | `az keyvault secret set --vault-name <vault> -n gemini-api-key --value '...'` then `az containerapp revision restart -g credresolve-rg -n credresolve-app --revision $(az containerapp revision list -g credresolve-rg -n credresolve-app --query "[0].name" -o tsv)` |
 | Change models | re-run `deploy.sh` with `LLM_MODEL_AGENT=...` etc. |
-| Change agent rules | edit `backend/app/agent/policy.yaml`, push; CI + deploy ship it (or re-run `deploy.sh`) |
+| Change agent rules | edit `backend/app/agent/policy.yaml` and merge to `main`; the deploy workflow ships it |
 | Connect to the database | allow your IP: `az postgres flexible-server firewall-rule create -g credresolve-rg -n <server> -r me --start-ip-address <ip> --end-ip-address <ip>`, then `psql "host=<server>.postgres.database.azure.com dbname=credresolve user=credresolve sslmode=require"` |
 | Tear everything down | `az group delete -n credresolve-rg --yes` then `az keyvault purge -n <vault>` (soft-deleted for 7 days otherwise) |
 
 ## Troubleshooting
 
 - **Azure for Students / free-credit subscriptions**: these block ACR Tasks (`az acr build` fails with
-  `TasksOperationsNotAllowed`). The script then runs the image that `.github/workflows/publish-image.yml` pushes to
+  `TasksOperationsNotAllowed`). The script then runs the image that `.github/workflows/publish-and-deploy.yml` pushes to
   `ghcr.io/<owner>/credresolve` on every push to `main` (it waits up to 15 minutes for the current commit's image).
   The package must be public: GitHub profile > *Packages* > `credresolve` > *Package settings* > *Change visibility*.
   The script also reads the subscription's allowed-regions policy and picks an allowed region by itself.
+- **`ExpressKeyVaultSecretsNotSupported`**: the app's secrets are plain Container Apps secrets by default (Key Vault
+  still holds a copy), because express environments refuse Key Vault references. On a regular environment you can
+  pass `keyVaultReferences=true` to the template. To rotate the Gemini key in the default mode:
+  `az containerapp secret set -g credresolve-rg -n credresolve-app --secrets gemini-api-key='...'`, then restart the revision.
 - **`LocationIsOfferRestricted` / Postgres not available in the region** (common on Azure for Students): re-run with
   `AZ_LOCATION=southindia` or `eastus`. Delete the half-created group first if the vault or server name is taken.
 - **`AuthorizationFailed` on role assignments**: your account needs Owner (or User Access Administrator) on the

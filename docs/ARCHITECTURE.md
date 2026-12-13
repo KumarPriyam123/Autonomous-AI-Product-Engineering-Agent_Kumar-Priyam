@@ -77,7 +77,7 @@ next action and a deterministic **policy engine** decides whether it is allowed,
 | Demo API | `api/demo.py` | done: `GET /api/demo/scenarios` (catalogue, latest case per scenario), `POST /api/demo/scenarios/{id}/start` (`live` with Gemini or paced `replay`) |
 | Eval harness | `backend/evals/` (scenario, runner, simulator, metrics, store, report) | done: 25 scenarios, live mode (simulated requester + judge) and scripted mode, CLI, committed report |
 | Eval API + UI | `api/evals.py`, `frontend/src/pages/Evals.tsx` | done: runs list, run detail, start a run (child process), per-scenario drawer with checks, judge scores and transcript |
-| Azure deployment | `deploy/azure/main.bicep`, `deploy.sh`, `.github/workflows/deploy.yml` | done: Container Apps + PostgreSQL + Key Vault + ACR; OIDC deploy job; not yet run against a subscription |
+| Azure deployment | `deploy/azure/main.bicep`, `deploy.sh`, `.github/workflows/publish-and-deploy.yml` | done and live: Container Apps + PostgreSQL + Key Vault; image built on GitHub (GHCR), every merge to `main` rolls the app via OIDC |
 | Sandbox app | `sandbox/collectx/` | done |
 | Web app | `frontend/` | done: role home dashboards, demo scenarios page, case workspace (type-aware stage rail, focus mode, side-by-side evidence, inline PR diff preview), command palette, mobile layout, error and empty states, evaluations screen |
 

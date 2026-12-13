@@ -1,0 +1,124 @@
+name: Publish and deploy
+
+# On every push to main (every merged PR):
+#   1. builds the app image and pushes it to GitHub Container Registry (ghcr.io/<owner>/credresolve)
+#   2. points the Azure container app at that new image, then waits until /api/health answers.
+#
+# Azure for Students blocks `az acr build`, so the image is built here, not in Azure.
+# The deploy step only swaps the image: the app's secrets (GEMINI_API_KEY, NVIDIA_API_KEY, ...), env vars,
+# database and URL stay as deploy/azure/deploy.sh left them.
+#
+# One-time setup, all in the Azure portal and GitHub (docs/DEPLOY_AZURE.md, "Automatic deploys"):
+#   repository secrets AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#   (a user-assigned managed identity with a GitHub federated credential: no password is stored anywhere).
+#   Optional variables AZURE_RESOURCE_GROUP (default credresolve-rg), AZURE_CONTAINERAPP_NAME (default credresolve-app).
+# Until the secrets exist the deploy job only prints a notice, so the workflow stays green.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-and-deploy
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      ref: ${{ steps.name.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image name and tags
+        id: name
+        run: |
+          IMAGE="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/credresolve"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "SHORT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "ref=$IMAGE:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ env.SHORT }}
+            ${{ env.IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP || 'credresolve-rg' }}
+      APP: ${{ vars.AZURE_CONTAINERAPP_NAME || 'credresolve-app' }}
+      IMAGE_REF: ${{ needs.image.outputs.ref }}
+    steps:
+      - name: Check Azure sign-in is set up
+        id: setup
+        env:
+          CID: ${{ secrets.AZURE_CLIENT_ID }}
+          TID: ${{ secrets.AZURE_TENANT_ID }}
+          SID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          if [ -n "$CID" ] && [ -n "$TID" ] && [ -n "$SID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Azure deploy skipped::Add the AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID repository secrets to deploy automatically (docs/DEPLOY_AZURE.md)."
+          fi
+
+      - name: Sign in to Azure (OpenID Connect, no password)
+        if: steps.setup.outputs.ready == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Point the container app at the new image
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt extension.dynamic_install_allow_preview=false -o none
+          echo "Updating $APP in $RG to $IMAGE_REF"
+          # Changes only the container image: secrets, env vars, scale and ingress are left as they are.
+          az containerapp update -g "$RG" -n "$APP" --image "$IMAGE_REF" -o none
+
+      - name: Wait until the new version is live
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          FQDN=$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)
+          for i in $(seq 1 40); do
+            REV=$(az containerapp show -g "$RG" -n "$APP" --query properties.latestReadyRevisionName -o tsv)
+            RUNNING=$(az containerapp revision show -g "$RG" -n "$APP" --revision "$REV" \
+              --query "properties.template.containers[0].image" -o tsv 2>/dev/null || true)
+            if [ "$RUNNING" = "$IMAGE_REF" ] && curl -fsS "https://$FQDN/api/health"; then
+              echo
+              echo "Live: https://$FQDN (revision $REV, image $IMAGE_REF)"
+              echo "### Deployed to Azure: https://$FQDN" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::The new revision did not become healthy in 10 minutes. Azure portal > credresolve-app > Revisions and replicas / Log stream shows why. The previous version keeps serving until then."
+          exit 1

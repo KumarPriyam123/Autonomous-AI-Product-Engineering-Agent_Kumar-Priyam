@@ -24,6 +24,9 @@ param imageTag string = 'latest'
 @description('Full public image reference to run instead of the registry image, e.g. ghcr.io/owner/credresolve:abc1234. Used when ACR Tasks are blocked (Azure for Students and other free-credit subscriptions).')
 param externalImage string = ''
 
+@description('Have the app read its secrets through Key Vault references. Not supported on Container Apps express environments.')
+param keyVaultReferences bool = false
+
 @secure()
 @description('Gemini API key used by the agent at runtime.')
 param geminiApiKey string
@@ -197,10 +200,16 @@ resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
-var secretRefs = [for s in items(secretValues): {
+// Key Vault references are not supported on Container Apps "express" environments, which some subscriptions
+// (Azure for Students) get. By default the app therefore holds the secret values itself (encrypted at rest by
+// Container Apps); Key Vault keeps the source copy. Set keyVaultReferences=true on a regular environment.
+var secretRefs = [for s in items(secretValues): keyVaultReferences ? {
   name: s.key
   keyVaultUrl: '${vaultUri}secrets/${s.key}'
   identity: identity.id
+} : {
+  name: s.key
+  value: s.value
 }]
 
 var baseEnv = [
