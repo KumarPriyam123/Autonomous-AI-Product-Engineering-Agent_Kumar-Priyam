@@ -108,6 +108,28 @@ def test_fix_guard_rails(ctx):
     assert not run(ctx, "open_pr", title="Nothing passed yet here", description="should be refused by the tool").ok
 
 
+def test_fix_may_insert_a_test_between_existing_ones(ctx):
+    # the live model anchors on the boundary between two tests and puts its new test in the middle; the replacement
+    # then doesn't contain the search text verbatim, but every original line survives, so it is an addition
+    out = run(ctx, "propose_fix", summary="add a regression test for the paisa shortfall", edits=[
+        {"path": "collectx/emi.py", "search": scripted.EMI_SEARCH, "replace": scripted.EMI_REMAINDER},
+        {"path": "tests/test_emi.py",
+         "search": "        emi.split_amount(100, 0)\n\n\ndef test_allocate_payment_oldest_first():",
+         "replace": "        emi.split_amount(100, 0)\n\n\ndef test_schedule_sums_to_total():\n"
+                    "    assert round(sum(emi.split_amount(1000, 3)), 2) == 1000\n\n\n"
+                    "def test_allocate_payment_oldest_first():"}])
+    assert out.ok, out.error
+
+
+def test_fix_may_not_change_an_existing_assertion(ctx):
+    out = run(ctx, "propose_fix", summary="loosen the overcharge check", edits=[
+        {"path": "tests/test_emi.py",
+         "search": "    assert round(sum(emi.split_amount(total, n)), 2) <= total",
+         "replace": "    assert round(sum(emi.split_amount(total, n)), 2) <= total + 0.01  # tolerance\n"
+                    "    assert True"}])
+    assert not out.ok and "never weakened" in out.error and "<= total" in out.error
+
+
 def test_attempt_limit_is_enforced(ctx):
     for i in range(3):
         assert run(ctx, "propose_fix", summary=f"attempt number {i}", edits=[
