@@ -109,16 +109,19 @@ jobs:
         run: |
           FQDN=$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)
           for i in $(seq 1 40); do
-            REV=$(az containerapp show -g "$RG" -n "$APP" --query properties.latestReadyRevisionName -o tsv)
-            RUNNING=$(az containerapp revision show -g "$RG" -n "$APP" --revision "$REV" \
-              --query "properties.template.containers[0].image" -o tsv 2>/dev/null || true)
-            if [ "$RUNNING" = "$IMAGE_REF" ] && curl -fsS "https://$FQDN/api/health"; then
-              echo
-              echo "Live: https://$FQDN (revision $REV, image $IMAGE_REF)"
+            # One call, read from the app itself (works on express environments too).
+            read -r IMG PROV LATEST READY < <(az containerapp show -g "$RG" -n "$APP" -o tsv --query \
+              "[properties.template.containers[0].image, properties.provisioningState, properties.latestRevisionName, properties.latestReadyRevisionName]" \
+              | paste -sd' ' -) || true
+            HEALTH=$(curl -fsS -m 10 "https://$FQDN/api/health" 2>/dev/null || true)
+            echo "check $i: image=$IMG state=$PROV latest=$LATEST ready=${READY:-none} health=${HEALTH:-no answer}"
+            if [ "$IMG" = "$IMAGE_REF" ] && [ "$PROV" = "Succeeded" ] \
+               && { [ -z "$READY" ] || [ "$READY" = "$LATEST" ]; } && [ -n "$HEALTH" ]; then
+              echo "Live: https://$FQDN (image $IMAGE_REF)"
               echo "### Deployed to Azure: https://$FQDN" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 15
           done
-          echo "::error::The new revision did not become healthy in 10 minutes. Azure portal > credresolve-app > Revisions and replicas / Log stream shows why. The previous version keeps serving until then."
+          echo "::error::The new version did not become healthy in 10 minutes. Azure portal > credresolve-app > Log stream shows why. The previous version keeps serving until then."
           exit 1
