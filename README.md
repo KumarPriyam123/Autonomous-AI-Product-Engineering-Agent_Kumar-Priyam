@@ -6,8 +6,17 @@ what it cannot find out itself, classifies the request, and then owns it: it inv
 pull request, turns feature asks into an approved PRD and tickets, and follows up until the requester confirms the
 problem is solved.
 
-**Live demo:** https://credresolve-app.mangofield-cd719088.eastasia.azurecontainerapps.io
-(pick any persona; every demo account uses the password `demo1234`, then open **Demo scenarios**)
+## Live demo
+
+**[credresolve-app.mangofield-cd719088.eastasia.azurecontainerapps.io](https://credresolve-app.mangofield-cd719088.eastasia.azurecontainerapps.io)**, running on Azure Container Apps (East Asia) with PostgreSQL.
+
+1. Pick any persona on the sign-in screen. Every demo account uses the password **`demo1234`**.
+2. Open **Demo scenarios** and start any of the five situations from the brief with one click.
+3. Switch persona (sign out, pick another) to see the same case as the requester, PM, engineer or approver.
+
+The live app runs the real agent on Gemini, with NVIDIA NIM as a fallback when the free Gemini quota runs out, so
+a live run can take a minute or two per step. Every merge to `main` rebuilds the image and redeploys it automatically
+through [GitHub Actions](.github/workflows/publish-and-deploy.yml), so the link always shows the latest `main`.
 
 **Start here:** [Demo script](docs/DEMO_SCRIPT.md) · [Live session playbook](docs/LIVE_SESSION_PLAYBOOK.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Evaluation](docs/EVALS.md) and [results](docs/EVAL_RESULTS.md) ·
@@ -40,6 +49,7 @@ problem is solved.
 | ![Investigation tab with hypotheses, evidence and the fix diff](docs/screenshots/case-investigation.png) **Investigation.** Competing hypotheses, each tied to evidence (SQL, logs, code), and every fix attempt with its diff and test output. | ![A versioned PRD with decisions and conflicts](docs/screenshots/case-prd.png) **Product work.** Versioned PRDs built only from agreed decisions; conflicting asks are raised for a person to resolve. |
 | ![The tickets board](docs/screenshots/tickets.png) **Tickets.** Work created from approved PRDs; the agent chases blockers and asks the requester to confirm when everything is done. | ![The five demo scenarios](docs/screenshots/demo-scenarios.png) **Demo scenarios.** The five situations from the brief, each one click: live on Gemini or as a paced scripted replay. |
 | ![Evaluation results across 25 scenarios](docs/screenshots/evaluations.png) **Evaluations.** 25 scenarios (the five from the brief, variants with injected faults, unseen problems), deterministic checks plus an LLM judge. | ![Insights: outcomes, corrections, cost and latency](docs/screenshots/insights.png) **Insights.** Resolution, override and reopen rates, the learning loop, follow-ups, cost and latency, computed from the trace. |
+| ![The knowledge base: business rules, docs, resolved cases, PRDs and lessons](docs/screenshots/knowledge.png) **Knowledge.** What the agent reads before it asks anyone: business rules with their source, docs, past resolutions, approved PRDs, and lessons learned from human corrections. | ![Control room: fault injection, follow-up scheduler, audit chain and agent configuration](docs/screenshots/control-room.png) **Control room.** Switch on faults (logs down, slow API, failing tests) to watch the agent retry or escalate, fire follow-ups now, and verify the hash-chained audit log. |
 
 The interface is a light, dense working surface set in Geist, with one ink-blue accent for what is interactive.
 Colour is kept for meaning (case type, state, risk), so the screens read at a glance. It works down to phone width
@@ -81,7 +91,7 @@ action is allowed, needs a human approval, or is refused. More detail in [docs/A
 | Agent runtime | Python 3.12, FastAPI, SQLAlchemy, Google Gen AI SDK (Gemini), NVIDIA NIM as a fallback provider |
 | Web app | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, Geist |
 | Sandbox | CollectX, a small collections app with real code, config, logs, a database and a pytest suite |
-| Deployment | Azure Container Apps, PostgreSQL Flexible Server, Key Vault, ACR (Bicep), deploy on merge to `main` |
+| Deployment | Azure Container Apps, PostgreSQL Flexible Server, Key Vault (Bicep), image on GitHub Container Registry, GitHub Actions deploy on every merge to `main` |
 
 ## What is in the repo
 
@@ -139,12 +149,20 @@ cd backend && python -m evals run --mode live --report    # all 25 on Gemini, re
 
 ## Deploy
 
+The [live demo](#live-demo) was created once with the deploy script, from Azure Cloud Shell:
+
 ```bash
 export GEMINI_API_KEY=...       # after `az login` (or in Azure Cloud Shell)
-./deploy/azure/deploy.sh        # Container Apps + PostgreSQL Flexible Server + Key Vault + ACR, ~15 min
+./deploy/azure/deploy.sh        # Container Apps + PostgreSQL + Key Vault, ~15 min; asks for optional NVIDIA / GitHub keys
 ```
 
-Step by step, costs, continuous deployment and operations: [docs/DEPLOY_AZURE.md](docs/DEPLOY_AZURE.md).
+After that, nobody runs anything by hand. On every push to `main`,
+[publish-and-deploy.yml](.github/workflows/publish-and-deploy.yml) builds the image, pushes it to
+`ghcr.io/kumarpriyam123/credresolve`, points the container app at the new image and waits for `/api/health`.
+It signs in to Azure with a managed identity and a GitHub federated credential, so no Azure password is stored in
+GitHub; the app's secrets, database and URL stay as the deploy script set them.
+
+Step by step, costs, the one-time auto-deploy setup and operations: [docs/DEPLOY_AZURE.md](docs/DEPLOY_AZURE.md).
 
 ## Configuration
 
