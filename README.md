@@ -2,17 +2,18 @@
 
 **An autonomous AI product and engineering agent.** Business and operations teams describe a problem in plain
 language ("the collection dashboard is showing incorrect numbers"). CredResolve works out what they mean, asks only
-what it cannot find out itself, classifies the request, and then owns it: it investigates and fixes bugs with a pull
-request, turns feature asks into an approved PRD and tickets, and follows up until the requester confirms the problem
-is solved.
+what it cannot find out itself, classifies the request, and then owns it: it investigates and fixes bugs with a tested
+pull request, turns feature asks into an approved PRD and tickets, and follows up until the requester confirms the
+problem is solved.
 
-> Status: **all 7 build phases done.** Agent loop, bug investigation and fixing, PRDs with conflicts and approvals,
-> follow-ups and learning, role dashboards, a 25-scenario eval suite and an Azure deployment.
-> See [docs/ROADMAP.md](docs/ROADMAP.md) and [what is still missing](docs/LIMITATIONS.md).
+**Live demo:** https://credresolve-app.mangofield-cd719088.eastasia.azurecontainerapps.io
+(pick any persona; every demo account uses the password `demo1234`, then open **Demo scenarios**)
 
 **Start here:** [Demo script](docs/DEMO_SCRIPT.md) · [Live session playbook](docs/LIVE_SESSION_PLAYBOOK.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Evaluation](docs/EVALS.md) and [results](docs/EVAL_RESULTS.md) ·
 [Deploy to Azure](docs/DEPLOY_AZURE.md)
+
+![A bug case: the agent's conversation with the requester, the stage rail, and what the agent knows](docs/screenshots/case-conversation.png)
 
 ## How it works in one minute
 
@@ -31,6 +32,57 @@ is solved.
    forbidden tools). There is no tool that writes production. Every step is traced with cost and latency, and the
    audit log is hash-chained.
 
+## A tour of the app
+
+| | |
+| --- | --- |
+| ![Sign in as a demo persona](docs/screenshots/login.png) **Sign in.** Seven personas, one per role, so you can see the same case from the requester's, PM's, engineer's and approver's side. | ![Role home for an engineer](docs/screenshots/home.png) **Role home.** What needs this person now: escalations, fixes to review, blocked tickets, sign-offs. |
+| ![Investigation tab with hypotheses, evidence and the fix diff](docs/screenshots/case-investigation.png) **Investigation.** Competing hypotheses, each tied to evidence (SQL, logs, code), and every fix attempt with its diff and test output. | ![A versioned PRD with decisions and conflicts](docs/screenshots/case-prd.png) **Product work.** Versioned PRDs built only from agreed decisions; conflicting asks are raised for a person to resolve. |
+| ![The tickets board](docs/screenshots/tickets.png) **Tickets.** Work created from approved PRDs; the agent chases blockers and asks the requester to confirm when everything is done. | ![The five demo scenarios](docs/screenshots/demo-scenarios.png) **Demo scenarios.** The five situations from the brief, each one click: live on Gemini or as a paced scripted replay. |
+| ![Evaluation results across 25 scenarios](docs/screenshots/evaluations.png) **Evaluations.** 25 scenarios (the five from the brief, variants with injected faults, unseen problems), deterministic checks plus an LLM judge. | ![Insights: outcomes, corrections, cost and latency](docs/screenshots/insights.png) **Insights.** Resolution, override and reopen rates, the learning loop, follow-ups, cost and latency, computed from the trace. |
+
+The interface is a light, dense working surface set in Geist, with one ink-blue accent for what is interactive.
+Colour is kept for meaning (case type, state, risk), so the screens read at a glance. It works down to phone width
+(<a href="docs/screenshots/mobile.png">mobile screenshot</a>).
+
+## Architecture
+
+One modular Python service and a React web app. Every request becomes a **case**, a durable record of the
+conversation, facts (with sources), classification history, evidence, decisions and actions. A case orchestrator runs
+a hand-written function-calling loop over that state; a deterministic policy engine decides whether each proposed
+action is allowed, needs a human approval, or is refused. More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```
+ Web app (React, Vite, Tailwind)  ──REST + SSE──►  API (FastAPI, JWT, RBAC)
+                                                      │
+                                                      ▼
+                                   Case orchestrator ──► context builder (facts, summary, recent turns, knowledge)
+                                                      │
+                              Gemini (tiered models, fallbacks, retries, cost tracking)
+                                                      │  proposes tool calls
+                                                      ▼
+                                   Policy engine (policy.yaml): allow / needs approval / deny
+                                                      │
+                                                      ▼
+                                   Tool gateway: validation, fault injection, timing, evidence
+                  ┌───────────────┬──────────────┬────┴─────────┬────────────────┬──────────────┐
+                  ▼               ▼              ▼              ▼                ▼              ▼
+             Knowledge base   CollectX logs  CollectX DB   CollectX code    GitHub PRs     People
+             (rules, docs,    (JSON lines)   (read-only)   + test runner    (sandbox only) (questions,
+              past cases)                                                                   approvals)
+                                                      │
+                                                      ▼
+                    PostgreSQL / SQLite: cases, facts, classifications, evidence, agent trace, PRDs,
+                    decisions, conflicts, approvals, tickets, follow-ups, hash-chained audit log
+```
+
+| Layer | Stack |
+| --- | --- |
+| Agent runtime | Python 3.12, FastAPI, SQLAlchemy, Google Gen AI SDK (Gemini), NVIDIA NIM as a fallback provider |
+| Web app | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, Geist |
+| Sandbox | CollectX, a small collections app with real code, config, logs, a database and a pytest suite |
+| Deployment | Azure Container Apps, PostgreSQL Flexible Server, Key Vault, ACR (Bicep), deploy on merge to `main` |
+
 ## What is in the repo
 
 | Path | What it is |
@@ -41,7 +93,8 @@ is solved.
 | `backend/evals/` | Eval harness: 25 scenario files, simulated requester, deterministic metrics, LLM judge |
 | `deploy/azure/` | Bicep template and `deploy.sh` for Azure Container Apps + PostgreSQL + Key Vault |
 | `sandbox/collectx/` | CollectX, a small collections app the agent investigates and fixes (code, config, logs, DB, tests) |
-| `frontend/` | React web app |
+| `frontend/` | React web app (design tokens in `frontend/src/index.css`) |
+| `docs/screenshots/` | Screenshots of the current UI used in this README |
 | `docs/` | Architecture, decision log, roadmap, limitations |
 
 ## Run it locally

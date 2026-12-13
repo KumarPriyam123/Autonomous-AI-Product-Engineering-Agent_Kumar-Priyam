@@ -135,7 +135,7 @@ function Stat({ icon, label, value, hint, tone }: { icon: ReactNode; label: stri
         {icon}
         {label}
       </div>
-      <div className={cn('mt-1 font-mono text-[18px] font-semibold tracking-tight', tone === 'ok' ? 'text-ok' : tone === 'danger' ? 'text-danger' : 'text-fg')}>{value}</div>
+      <div className={cn('mt-1 tabular text-[18px] font-semibold tracking-[-0.02em]', tone === 'ok' ? 'text-ok' : tone === 'danger' ? 'text-danger' : 'text-fg')}>{value}</div>
       <div className="text-[11px] text-fg-subtle">{hint}</div>
     </div>
   )
@@ -155,7 +155,6 @@ function HypothesisCard({ h, onEvidence }: { h: Hypothesis; onEvidence: (id: num
         h.status === 'confirmed' ? 'border-ok/30' : h.status === 'rejected' ? 'border-line opacity-75' : 'border-line',
       )}
     >
-      {h.status === 'confirmed' && <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-ok/70 to-transparent" />}
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[11.5px] text-fg-subtle">H{h.rank} · #{h.id}</span>
         <Badge tone={tone}>
@@ -187,7 +186,7 @@ export function EvidenceChip({ id, kind, onClick, label }: { id: number; kind?: 
       title={label ? `E${id}: ${label}` : `Show evidence E${id}`}
       className={cn(
         'inline-flex h-6 max-w-full items-center gap-1 truncate rounded-md border px-1.5 font-mono text-[11px] transition-colors',
-        kind === 'against' ? 'border-danger/25 bg-danger/[0.06] text-danger hover:bg-danger/12' : kind === 'for' ? 'border-ok/25 bg-ok/[0.06] text-ok hover:bg-ok/12' : 'border-line-strong bg-white/[0.03] text-fg-muted hover:text-fg',
+        kind === 'against' ? 'border-danger/25 bg-danger/[0.06] text-danger hover:bg-danger/12' : kind === 'for' ? 'border-ok/25 bg-ok/[0.06] text-ok hover:bg-ok/12' : 'border-line-strong bg-fg/[0.03] text-fg-muted hover:text-fg',
       )}
     >
       {kind === 'against' ? '−' : kind === 'for' ? '+' : ''}E{id}
@@ -218,7 +217,7 @@ function FixCard({ f, defaultOpen }: { f: FixAttempt; defaultOpen: boolean }) {
   return (
     <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className={cn('overflow-hidden rounded-xl border bg-surface', f.test_passed ? 'border-ok/25' : f.test_passed === false ? 'border-danger/20' : 'border-line')}>
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-        <div className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg border font-mono text-[12px] font-semibold', f.test_passed ? 'border-ok/30 bg-ok/10 text-ok' : f.test_passed === false ? 'border-danger/30 bg-danger/10 text-danger' : 'border-line bg-white/[0.03] text-fg-muted')}>
+        <div className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg border font-mono text-[12px] font-semibold', f.test_passed ? 'border-ok/30 bg-ok/10 text-ok' : f.test_passed === false ? 'border-danger/30 bg-danger/10 text-danger' : 'border-line bg-fg/[0.03] text-fg-muted')}>
           #{f.attempt_no}
         </div>
         <div className="min-w-0 flex-1">
@@ -250,7 +249,7 @@ function FixCard({ f, defaultOpen }: { f: FixAttempt; defaultOpen: boolean }) {
             key={t}
             type="button"
             onClick={() => setTab(tab === t ? null : t)}
-            className={cn('flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors', tab === t ? 'bg-white/[0.07] text-fg' : 'text-fg-subtle hover:text-fg-muted')}
+            className={cn('flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors', tab === t ? 'bg-fg/[0.07] text-fg' : 'text-fg-subtle hover:text-fg-muted')}
           >
             {t === 'diff' ? <FileCode2 className="h-3.5 w-3.5" /> : <FlaskConical className="h-3.5 w-3.5" />}
             {t === 'diff' ? 'Diff' : 'Test output'}
@@ -271,17 +270,17 @@ function FixCard({ f, defaultOpen }: { f: FixAttempt; defaultOpen: boolean }) {
 
 export function DiffView({ diff }: { diff: string }) {
   return (
-    <div className="max-h-[420px] overflow-auto bg-black/30 py-2 font-mono text-[11.5px] leading-[1.6]">
+    <div className="max-h-[420px] overflow-auto bg-surface-2 py-2 font-mono text-[11.5px] leading-[1.6]">
       {diff.split('\n').map((l, i) => {
         const cls = l.startsWith('+++') || l.startsWith('---')
           ? 'text-fg-muted font-semibold'
           : l.startsWith('@@')
             ? 'text-brand-ink bg-brand/[0.06]'
             : l.startsWith('+')
-              ? 'bg-ok/[0.09] text-[#a7f3d0]'
+              ? 'bg-ok/[0.08] text-[#165c3b]'
               : l.startsWith('-')
-                ? 'bg-danger/[0.09] text-[#fecaca]'
-                : 'text-fg-subtle'
+                ? 'bg-danger/[0.07] text-[#9b2a22]'
+                : 'text-fg-muted'
         return (
           <div key={i} className={cn('whitespace-pre px-4', cls)}>
             {l || ' '}
@@ -294,7 +293,7 @@ export function DiffView({ diff }: { diff: string }) {
 
 function TestOutput({ text, passed }: { text: string; passed: boolean | null }) {
   return (
-    <div className="max-h-[360px] overflow-auto bg-black/30 px-4 py-3 font-mono text-[11.5px] leading-[1.55]">
+    <div className="max-h-[360px] overflow-auto bg-surface-2 px-4 py-3 font-mono text-[11.5px] leading-[1.55]">
       {text.split('\n').map((l, i) => (
         <div
           key={i}
@@ -328,7 +327,7 @@ function EvidenceCard({ e, focused, onClose }: { e: Evidence; focused: boolean; 
   return (
     <div ref={ref} id={`evidence-${e.id}`} className={cn('rounded-xl border bg-surface transition-shadow duration-500', focused ? 'border-brand/50 shadow-[var(--shadow-glow)]' : 'border-line')}>
       <button type="button" onClick={() => setUserOpen(!open)} className="flex w-full items-start gap-3 px-4 py-3 text-left" aria-expanded={open}>
-        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-white/[0.03] text-brand-ink">
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-fg/[0.03] text-brand-ink">
           <Icon className="h-4 w-4" />
         </div>
         <div className="min-w-0 flex-1">
@@ -342,7 +341,7 @@ function EvidenceCard({ e, focused, onClose }: { e: Evidence; focused: boolean; 
           {params.length > 0 && (
             <div className="mt-1.5 flex flex-wrap gap-1">
               {params.slice(0, 5).map(([k, v]) => (
-                <span key={k} className="max-w-[420px] truncate rounded-md bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10.5px] text-fg-subtle" title={String(v)}>
+                <span key={k} className="max-w-[420px] truncate rounded-md bg-fg/[0.04] px-1.5 py-0.5 font-mono text-[10.5px] text-fg-subtle" title={String(v)}>
                   {k}={typeof v === 'string' ? v.replace(/\s+/g, ' ') : JSON.stringify(v)}
                 </span>
               ))}
@@ -353,7 +352,7 @@ function EvidenceCard({ e, focused, onClose }: { e: Evidence; focused: boolean; 
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden border-t border-line">
-            <pre className="max-h-[340px] overflow-auto bg-black/30 px-4 py-3 font-mono text-[11px] leading-[1.55] text-fg-muted">{e.output}</pre>
+            <pre className="max-h-[340px] overflow-auto bg-surface-2 px-4 py-3 font-mono text-[11px] leading-[1.55] text-fg-muted">{e.output}</pre>
           </motion.div>
         )}
       </AnimatePresence>

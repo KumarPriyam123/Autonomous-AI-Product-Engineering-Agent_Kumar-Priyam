@@ -15,7 +15,6 @@ import {
   Lock,
   Scale,
   ShieldCheck,
-  Sparkles,
   Swords,
   Ticket as TicketIcon,
   Undo2,
@@ -85,7 +84,7 @@ export function ProductView({ caseId, product, onOpenChat }: { caseId: number; p
             onClick={() => setTab(k)}
             className={cn(
               'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors',
-              tab === k ? 'bg-white/[0.07] text-fg' : 'text-fg-subtle hover:text-fg-muted',
+              tab === k ? 'bg-fg/[0.07] text-fg' : 'text-fg-subtle hover:text-fg-muted',
             )}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -124,7 +123,7 @@ function PrdPanel({ caseId, prds, openConflicts, onConflicts, onOpenChat }: { ca
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Versions</span>
+        <span className="mr-1 text-[12px] font-medium text-fg-subtle">Versions</span>
         {prds.map((p) => (
           <button
             key={p.id}
@@ -134,7 +133,7 @@ function PrdPanel({ caseId, prds, openConflicts, onConflicts, onOpenChat }: { ca
             }}
             className={cn(
               'flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12px] transition-colors',
-              p.version === prd.version ? 'border-brand/50 bg-brand/12 text-brand-ink' : 'border-line text-fg-muted hover:bg-white/[0.04]',
+              p.version === prd.version ? 'border-line-strong bg-surface text-fg shadow-[var(--shadow-card)]' : 'border-transparent text-fg-muted hover:bg-fg/[0.045] hover:text-fg',
             )}
             title={`${PRD_STATUS[p.status]?.label ?? p.status} · ${timeAgo(p.created_at)}`}
           >
@@ -187,7 +186,6 @@ export function PrdDocument({ prd, inForce, compact }: { prd: Prd; inForce?: Prd
   return (
     <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)]">
       <header className="relative border-b border-line px-6 pb-4 pt-5">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/60 to-transparent" />
         <div className="flex flex-wrap items-center gap-2 text-[12px] text-fg-subtle">
           <span className="font-mono">PRD v{prd.version}</span>
           <Badge tone={st.tone} dot>{st.label}</Badge>
@@ -202,7 +200,7 @@ export function PrdDocument({ prd, inForce, compact }: { prd: Prd; inForce?: Prd
         <h2 className="mt-1.5 text-[19px] font-semibold tracking-tight">{prd.title}</h2>
         {b.change_summary && (
           <p className="mt-2 flex items-start gap-2 text-[13px] leading-relaxed text-fg-muted">
-            <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-ink" />
+            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-ink" />
             <span>{b.change_summary}</span>
           </p>
         )}
@@ -266,7 +264,7 @@ export function PrdDocument({ prd, inForce, compact }: { prd: Prd; inForce?: Prd
         <Section label="Alternatives considered">
           <div className={cn('grid gap-2', !compact && 'sm:grid-cols-2')}>
             {b.alternatives.map((a, i) => (
-              <div key={i} className={cn('rounded-xl border px-3.5 py-3', a.recommended ? 'border-brand/35 bg-brand/[0.05]' : 'border-line bg-black/10')}>
+              <div key={i} className={cn('rounded-xl border px-3.5 py-3', a.recommended ? 'border-brand/35 bg-brand/[0.05]' : 'border-line bg-surface-2')}>
                 <div className="flex items-start gap-2">
                   <Lightbulb className={cn('mt-0.5 h-3.5 w-3.5 shrink-0', a.recommended ? 'text-brand-ink' : 'text-fg-subtle')} />
                   <div className="text-[13px] font-medium leading-snug text-fg">{a.option}</div>
@@ -294,7 +292,7 @@ function Section({ label, hint, tone, children }: { label: string; hint?: string
   return (
     <section className="border-t border-line px-6 py-5">
       <div className="mb-2.5 flex items-baseline gap-2">
-        <span className={cn('text-[11px] font-semibold uppercase tracking-[0.08em]', tone === 'warn' ? 'text-warn' : 'text-fg-subtle')}>{label}</span>
+        <span className={cn('text-[12px] font-medium', tone === 'warn' ? 'text-warn' : 'text-fg-subtle')}>{label}</span>
         {hint && <span className="text-[11.5px] text-fg-subtle/80">{hint}</span>}
       </div>
       {children}
@@ -316,7 +314,7 @@ function Bullets({ label, items, icon, wide, tone }: { label: string; items?: st
   if (!items?.length) return null
   return (
     <div className={cn(wide && 'md:col-span-2')}>
-      <div className={cn('mb-2 text-[11px] font-semibold uppercase tracking-[0.08em]', tone === 'warn' ? 'text-warn' : 'text-fg-subtle')}>{label}</div>
+      <div className={cn('mb-2 text-[12px] font-medium', tone === 'warn' ? 'text-warn' : 'text-fg-subtle')}>{label}</div>
       <ul className="space-y-1.5">
         {items.map((x, i) => (
           <li key={i} className="flex items-start gap-2 text-[13px] leading-relaxed text-fg-muted">
@@ -354,7 +352,7 @@ function PrdDiff({ caseId, from, to }: { caseId: number; from: number; to: numbe
       <div className="divide-y divide-line">
         {(showSame ? data.sections : changed).map((s) => (
           <div key={s.key} className="px-5 py-3.5">
-            <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+            <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium text-fg-subtle">
               {s.title}
               {!s.changed && <span className="font-normal normal-case tracking-normal">· unchanged</span>}
             </div>
@@ -395,7 +393,7 @@ function DecisionLog({ decisions }: { decisions: Decision[] }) {
       <div className="overflow-hidden rounded-2xl border border-line bg-surface">
         <table className="w-full text-left text-[13px]">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-[0.08em] text-fg-subtle">
+            <tr className="border-b border-line text-[12px] font-medium text-fg-subtle">
               <th className="px-4 py-2.5 font-semibold">Topic</th>
               <th className="px-4 py-2.5 font-semibold">Decision</th>
               <th className="px-4 py-2.5 font-semibold">Source</th>
@@ -437,7 +435,7 @@ function DecisionRow({ d, replaces }: { d: Decision; replaces?: Decision }) {
             {d.source_user.name}
           </span>
         ) : (
-          <span className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-fg-subtle"><Sparkles className="h-3.5 w-3.5" /> Agent suggestion</span>
+          <span className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-fg-subtle"><Lightbulb className="h-3.5 w-3.5" /> Agent suggestion</span>
         )}
         {d.source_message_id && <div className="mt-0.5 text-[11px] text-fg-subtle">message #{d.source_message_id}</div>}
       </td>
@@ -480,7 +478,7 @@ export function ConflictPanel({ c, caseId, showCase }: { c: Conflict; caseId: nu
       </div>
       {open && c.suggestion && (
         <div className="flex items-start gap-2.5 border-t border-line px-5 py-3">
-          <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-ink" />
+          <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-ink" />
           <div className="text-[13px] leading-relaxed text-fg-muted"><span className="font-medium text-brand-ink">Agent's suggestion: </span>{c.suggestion}</div>
         </div>
       )}
@@ -508,7 +506,7 @@ export function ConflictPanel({ c, caseId, showCase }: { c: Conflict; caseId: nu
 function Side({ label, icon, tone, d, dim }: { label: string; icon: ReactNode; tone: 'ok' | 'warn'; d: Decision; dim?: boolean }) {
   return (
     <div className={cn('bg-surface px-5 py-4', dim && 'opacity-50')}>
-      <div className={cn('mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em]', tone === 'ok' ? 'text-ok' : 'text-warn')}>
+      <div className={cn('mb-1.5 flex items-center gap-1.5 text-[12px] font-medium', tone === 'ok' ? 'text-ok' : 'text-warn')}>
         {icon}
         {label}
       </div>
@@ -560,7 +558,7 @@ function ResolveForm({ c, caseId }: { c: Conflict; caseId: number }) {
             }}
             className={cn(
               'rounded-xl border px-3 py-2.5 text-left transition-colors',
-              outcome === o.k ? 'border-brand/50 bg-brand/[0.08]' : 'border-line hover:bg-white/[0.03]',
+              outcome === o.k ? 'border-brand/50 bg-brand/[0.08]' : 'border-line hover:bg-fg/[0.03]',
             )}
           >
             <div className="flex items-center gap-1.5 text-[13px] font-medium text-fg"><o.icon className="h-3.5 w-3.5" /> {o.label}</div>
@@ -658,7 +656,7 @@ export function ConflictChatCard({ m, onOpen }: { m: Message; onOpen: () => void
   return (
     <AgentRow time={m.created_at}>
       <div className="overflow-hidden rounded-2xl rounded-tl-md border border-warn/30 bg-surface shadow-[var(--shadow-card)]">
-        <div className="flex items-center gap-2 border-b border-warn/20 bg-warn/[0.05] px-4 py-2 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-warn">
+        <div className="flex items-center gap-2 border-b border-warn/20 bg-warn/[0.05] px-4 py-2 text-[12px] font-medium text-warn">
           <Swords className="h-3.5 w-3.5" /> Conflict raised · <span className="font-mono normal-case tracking-normal">{String(m.meta.topic)}</span>
         </div>
         <div className="space-y-3 px-4 py-3">
@@ -666,21 +664,21 @@ export function ConflictChatCard({ m, onOpen }: { m: Message; onOpen: () => void
           {ex && inc && (
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="rounded-xl border border-ok/20 bg-ok/[0.04] px-3 py-2">
-                <div className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ok"><Lock className="h-3 w-3" /> In force</div>
+                <div className="flex items-center gap-1 text-[12px] font-medium text-ok"><Lock className="h-3 w-3" /> In force</div>
                 <div className="mt-1 text-[12.5px] leading-snug text-fg">{ex.statement}</div>
                 <div className="mt-1 text-[11px] text-fg-subtle">{ex.by}</div>
               </div>
               <div className="rounded-xl border border-warn/20 bg-warn/[0.04] px-3 py-2">
-                <div className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-warn"><UserRound className="h-3 w-3" /> Asked</div>
+                <div className="flex items-center gap-1 text-[12px] font-medium text-warn"><UserRound className="h-3 w-3" /> Asked</div>
                 <div className="mt-1 text-[12.5px] leading-snug text-fg">{inc.statement}</div>
                 <div className="mt-1 text-[11px] text-fg-subtle">{inc.by}</div>
               </div>
             </div>
           )}
           {m.meta.suggestion ? (
-            <p className="flex items-start gap-2 text-[12.5px] leading-snug text-fg-muted"><Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-ink" /> {String(m.meta.suggestion)}</p>
+            <p className="flex items-start gap-2 text-[12.5px] leading-snug text-fg-muted"><Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-ink" /> {String(m.meta.suggestion)}</p>
           ) : null}
-          <button type="button" onClick={onOpen} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[12px] font-medium text-fg-muted hover:bg-white/[0.04] hover:text-fg">
+          <button type="button" onClick={onOpen} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[12px] font-medium text-fg-muted hover:bg-fg/[0.04] hover:text-fg">
             <Scale className="h-3.5 w-3.5" /> Open the conflict
           </button>
         </div>
@@ -693,16 +691,16 @@ export function ApprovalRequestCard({ m, onOpen }: { m: Message; onOpen: () => v
   const isPrd = m.meta.approval_kind === 'prd'
   return (
     <AgentRow time={m.created_at}>
-      <div className="overflow-hidden rounded-2xl rounded-tl-md border border-warn/25 bg-[linear-gradient(180deg,rgb(251_191_36/0.06),rgb(251_191_36/0.01))]">
+      <div className="overflow-hidden rounded-2xl rounded-tl-md border border-warn/25 bg-surface">
         <div className="flex items-start gap-3 px-4 py-3">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-warn/30 bg-warn/10 text-warn"><ShieldCheck className="h-4.5 w-4.5" /></div>
+          <div className="mt-0.5 shrink-0 text-warn"><ShieldCheck className="h-4.5 w-4.5" /></div>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-warn">
+            <div className="text-[12px] font-medium text-warn">
               {isPrd ? `PRD v${m.meta.prd_version} sent for approval` : 'Approval needed'} · {ROLE_LABEL[String(m.meta.role ?? 'approver')] ?? m.meta.role}
             </div>
             <div className="prose-chat mt-1"><ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown></div>
             {isPrd && (
-              <button type="button" onClick={onOpen} className="mt-2.5 inline-flex h-7 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[12px] font-medium text-fg-muted hover:bg-white/[0.04] hover:text-fg">
+              <button type="button" onClick={onOpen} className="mt-2.5 inline-flex h-7 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[12px] font-medium text-fg-muted hover:bg-fg/[0.04] hover:text-fg">
                 <FileText className="h-3.5 w-3.5" /> Read the PRD
               </button>
             )}

@@ -62,12 +62,12 @@ export default function AppShell() {
 
   return (
     <div className="flex h-full flex-col md:flex-row">
-      <a href="#main" className="sr-only z-[70] rounded-lg bg-brand px-3 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
+      <a href="#main" className="sr-only z-[70] rounded-md bg-fg px-3 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
         Skip to content
       </a>
 
       {/* mobile top bar */}
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-line bg-[#0b0b0f] px-3 md:hidden">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-line bg-sidebar px-2 md:hidden">
         <Button variant="ghost" size="icon" onClick={() => setDrawer(true)} aria-label="Open menu">
           <Menu className="h-5 w-5" />
         </Button>
@@ -80,14 +80,14 @@ export default function AppShell() {
         </div>
       </div>
 
-      <aside className="hidden w-[248px] shrink-0 flex-col border-r border-line bg-[#0b0b0f] md:flex" aria-label="Main">
+      <aside className="hidden w-[232px] shrink-0 flex-col border-r border-line bg-sidebar md:flex" aria-label="Main">
         <Sidebar items={items} onSearch={() => setPalette(true)} />
       </aside>
 
       <AnimatePresence>
         {drawer && (
           <motion.div className="fixed inset-0 z-50 md:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDrawer(false)} aria-hidden />
+            <div className="absolute inset-0 bg-black/25" onClick={() => setDrawer(false)} aria-hidden />
             <motion.aside
               role="dialog"
               aria-modal="true"
@@ -96,7 +96,7 @@ export default function AppShell() {
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ type: 'spring', damping: 30, stiffness: 320 }}
-              className="absolute inset-y-0 left-0 flex w-[272px] flex-col border-r border-line bg-[#0b0b0f]"
+              className="absolute inset-y-0 left-0 flex w-[272px] flex-col border-r border-line bg-sidebar"
             >
               <Button variant="ghost" size="icon" className="absolute right-2 top-3" onClick={() => setDrawer(false)} aria-label="Close menu">
                 <X className="h-4 w-4" />
@@ -134,19 +134,18 @@ function Sidebar({ items, onSearch, mobile }: { items: NavItem[]; onSearch: () =
       to={n.to}
       className={({ isActive }) =>
         cn(
-          'group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium transition-colors',
-          isActive ? 'bg-white/[0.07] text-fg' : 'text-fg-muted hover:bg-white/[0.04] hover:text-fg',
+          'group relative flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] font-medium transition-colors',
+          isActive ? 'bg-surface text-fg shadow-[0_0_0_1px_var(--color-line),var(--shadow-card)]' : 'text-fg-muted hover:bg-fg/[0.045] hover:text-fg',
         )
       }
     >
       {({ isActive }) => (
         <>
-          {isActive && <span className="absolute -left-3 top-2 h-5 w-[3px] rounded-r-full bg-gradient-to-b from-brand to-brand-2" aria-hidden />}
-          <n.icon className={cn('h-4 w-4', isActive && 'text-brand-ink')} />
+          <n.icon className={cn('h-4 w-4 text-fg-subtle', isActive && 'text-fg')} strokeWidth={1.75} />
           <span className="flex-1">{n.label}</span>
-          {n.soon && <span className="rounded bg-white/[0.05] px-1.5 text-[10px] font-medium text-fg-subtle">soon</span>}
+          {n.soon && <span className="text-[11px] text-fg-subtle">soon</span>}
           {n.badge === 'inbox' && !!inbox?.total && (
-            <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-warn/90 px-1 font-mono text-[10.5px] font-semibold text-black" aria-label={`${inbox.total} waiting`}>
+            <span className="tabular grid h-[18px] min-w-[18px] place-items-center rounded-[4px] bg-fg/[0.07] px-1 text-[11px] font-medium text-fg" aria-label={`${inbox.total} waiting`}>
               {inbox.total}
             </span>
           )}
@@ -156,18 +155,18 @@ function Sidebar({ items, onSearch, mobile }: { items: NavItem[]; onSearch: () =
   )
   return (
     <>
-      <div className="flex items-center justify-between px-4 pb-3 pt-4">
+      <div className="flex items-center justify-between px-4 pb-3 pt-3.5">
         <Wordmark />
         {!mobile && <NotificationBell />}
       </div>
       <div className="space-y-2 px-3">
-        <Button className="w-full justify-center" icon={<Plus className="h-4 w-4" />} onClick={() => navigate('/cases/new')}>
+        <Button className="w-full justify-center" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => navigate('/cases/new')}>
           New request
         </Button>
         <button
           type="button"
           onClick={onSearch}
-          className="flex h-9 w-full items-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-[13px] text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted"
+          className="flex h-8 w-full items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 text-[13px] text-fg-subtle shadow-[var(--shadow-card)] transition-colors hover:text-fg-muted"
         >
           <Search className="h-3.5 w-3.5" />
           <span className="flex-1 text-left">Search</span>
@@ -175,28 +174,25 @@ function Sidebar({ items, onSearch, mobile }: { items: NavItem[]; onSearch: () =
         </button>
       </div>
 
-      <nav className="mt-5 flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Primary">
+      <nav className="mt-4 flex-1 space-y-px overflow-y-auto px-3" aria-label="Primary">
         {work.map(link)}
         {platform.length > 0 && (
           <>
-            <div className="px-2.5 pb-1.5 pt-5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Platform</div>
+            <div className="px-2 pb-1.5 pt-5 text-[11.5px] font-medium text-fg-subtle">Platform</div>
             {platform.map(link)}
           </>
         )}
       </nav>
 
-      <div className="mx-3 mb-3 rounded-xl border border-line bg-surface px-3 py-2.5 text-[12px]">
+      <div className="mx-3 mb-2 px-2 py-2 text-[12px]">
         <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            {health?.llm_configured && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok/60" />}
-            <span className={cn('relative h-2 w-2 rounded-full', health?.llm_configured ? 'bg-ok' : 'bg-warn')} />
-          </span>
+          <span className={cn('h-1.5 w-1.5 rounded-full', health?.llm_configured ? 'bg-ok' : 'bg-warn')} />
           <span className="text-fg-muted">{!health ? 'Checking agent…' : health.llm_configured ? (health.llm_provider === 'fake' ? 'Agent online · scripted model' : 'Agent online') : 'Model key not set'}</span>
         </div>
       </div>
 
       <div className="flex items-center gap-2.5 border-t border-line px-3 py-3">
-        <Avatar name={user.name} color={user.avatar_color} size={32} />
+        <Avatar name={user.name} color={user.avatar_color} size={28} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-medium">{user.name}</div>
           <div className="truncate text-[11.5px] text-fg-subtle">{ROLE_LABEL[user.role]} · {user.team}</div>
@@ -211,11 +207,11 @@ function Sidebar({ items, onSearch, mobile }: { items: NavItem[]; onSearch: () =
 
 export function PageHeader({ title, subtitle, actions, children }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="border-b border-line bg-bg/80 px-4 pb-5 pt-5 backdrop-blur sm:px-8 sm:pt-7">
+    <header className="border-b border-line bg-bg px-4 pb-4 pt-5 sm:px-8 sm:pt-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-[20px] font-semibold tracking-tight sm:text-[22px]">{title}</h1>
-          {subtitle && <p className="mt-1 text-[13.5px] text-fg-muted">{subtitle}</p>}
+          <h1 className="text-[19px] font-semibold tracking-[-0.015em]">{title}</h1>
+          {subtitle && <p className="mt-1 max-w-[72ch] text-[13px] leading-relaxed text-fg-muted">{subtitle}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>

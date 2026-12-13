@@ -138,9 +138,8 @@ export function QuestionCard({
           answered ? 'border-line' : 'border-brand/35 shadow-[var(--shadow-glow)]',
         )}
       >
-        {!answered && <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand to-transparent" />}
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2">
-          <span className={cn('flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.08em]', answered ? 'text-fg-subtle' : 'text-brand-ink')}>
+          <span className={cn('flex items-center gap-1.5 text-[12px] font-medium', answered ? 'text-fg-subtle' : 'text-brand-ink')}>
             <CircleHelp className="h-3.5 w-3.5" />
             {answered ? 'Answered' : qs.length > 1 ? `${qs.length} quick questions` : 'One quick question'}
           </span>
@@ -199,9 +198,9 @@ export function ClassificationEvent({ m }: { m: Message }) {
   return (
     <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="relative py-1">
       <div className="absolute inset-x-0 top-1/2 h-px bg-line" />
-      <div className="relative mx-auto max-w-[560px] rounded-2xl border border-line-strong bg-[#101018] shadow-[var(--shadow-card)]">
+      <div className="relative mx-auto max-w-[560px] rounded-2xl border border-line-strong bg-surface shadow-[var(--shadow-card)]">
         <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-3 px-4 py-3 text-left" aria-expanded={open}>
-          <div className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-xl border', human ? 'border-warn/30 bg-warn/10 text-warn' : 'border-brand/30 bg-brand/10 text-brand-ink')}>
+          <div className={cn('mt-0.5 shrink-0', human ? 'text-warn' : 'text-fg-subtle')}>
             {meta.previous_label ? <GitCompareArrows className="h-4 w-4" /> : <Tag className="h-4 w-4" />}
           </div>
           <div className="min-w-0 flex-1">
@@ -252,12 +251,12 @@ export function ClassificationEvent({ m }: { m: Message }) {
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
               <div className="space-y-2.5 border-t border-line px-4 py-3 text-[13px] leading-relaxed">
                 <div>
-                  <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Why</div>
+                  <div className="mb-0.5 text-[12px] font-medium text-fg-subtle">Why</div>
                   <div className="text-fg-muted">{meta.rationale}</div>
                 </div>
                 {meta.sufficiency && (
                   <div>
-                    <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Enough to proceed because</div>
+                    <div className="mb-0.5 text-[12px] font-medium text-fg-subtle">Enough to proceed because</div>
                     <div className="text-fg-muted">{meta.sufficiency}</div>
                   </div>
                 )}
@@ -282,7 +281,7 @@ export function ConfidenceMeter({ value }: { value: number }) {
   const tone = value >= 75 ? 'bg-ok' : value >= 50 ? 'bg-brand' : 'bg-warn'
   return (
     <span className="inline-flex items-center gap-1.5" title={`Confidence ${value}%`}>
-      <span className="relative h-1 w-12 overflow-hidden rounded-full bg-white/[0.08]">
+      <span className="relative h-1 w-12 overflow-hidden rounded-full bg-fg/[0.08]">
         <span className={cn('absolute inset-y-0 left-0 rounded-full', tone)} style={{ width: `${value}%` }} />
       </span>
       <span className="font-mono">{value}%</span>
@@ -294,8 +293,8 @@ export function ConfidenceMeter({ value }: { value: number }) {
 export function EscalationNote({ m }: { m: Message }) {
   return (
     <AgentRow time={m.created_at}>
-      <div className="overflow-hidden rounded-2xl rounded-tl-md border border-danger/25 bg-[linear-gradient(180deg,rgb(248_113_113/0.07),rgb(248_113_113/0.02))]">
-        <div className="flex items-center gap-2 border-b border-danger/15 px-4 py-2 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-danger">
+      <div className="overflow-hidden rounded-2xl rounded-tl-md border border-danger/25 bg-surface">
+        <div className="flex items-center gap-2 border-b border-danger/15 px-4 py-2 text-[12px] font-medium text-danger">
           <ShieldAlert className="h-3.5 w-3.5" />
           {m.meta.repeat ? 'With a human owner' : `Handed to ${m.meta.to_role ?? 'a human'}`}
           {m.meta.reason && <span className="ml-auto truncate font-normal normal-case tracking-normal text-danger/80">{m.meta.reason}</span>}
@@ -330,7 +329,7 @@ export function FindingCard({ m, onEvidence }: { m: Message; onEvidence: (id: nu
   return (
     <AgentRow time={m.created_at}>
       <div className={cn('overflow-hidden rounded-2xl rounded-tl-md border bg-surface shadow-[var(--shadow-card)]', code ? 'border-bug/25' : 'border-config/25')}>
-        <div className={cn('flex items-center gap-2 border-b px-4 py-2 text-[11.5px] font-semibold uppercase tracking-[0.08em]', code ? 'border-bug/15 text-bug' : 'border-config/15 text-config')}>
+        <div className={cn('flex items-center gap-2 border-b px-4 py-2 text-[12px] font-medium', code ? 'border-bug/15 text-bug' : 'border-config/15 text-config')}>
           <Microscope className="h-3.5 w-3.5" />
           {code ? 'Root cause found · code defect' : 'Root cause found · no code change needed'}
         </div>
@@ -339,21 +338,21 @@ export function FindingCard({ m, onEvidence }: { m: Message; onEvidence: (id: nu
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
           </div>
           {m.meta.root_cause && (
-            <div className="rounded-xl border border-line bg-black/20 px-3 py-2.5">
-              <div className="mb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Root cause</div>
+            <div className="rounded-xl border border-line bg-surface-2 px-3 py-2.5">
+              <div className="mb-0.5 text-[12px] font-medium text-fg-subtle">Root cause</div>
               <div className="text-[12.5px] leading-relaxed text-fg-muted">{m.meta.root_cause}</div>
             </div>
           )}
           {ev.length > 0 && (
             <div>
-              <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Backed by</div>
+              <div className="mb-1.5 text-[12px] font-medium text-fg-subtle">Backed by</div>
               <div className="flex flex-col gap-1">
                 {ev.map((e) => (
                   <button
                     key={e.id}
                     type="button"
                     onClick={() => onEvidence(e.id)}
-                    className="group flex items-start gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-white/[0.04]"
+                    className="group flex items-start gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-fg/[0.04]"
                   >
                     <span className="mt-px shrink-0 rounded-md border border-ok/25 bg-ok/[0.06] px-1.5 font-mono text-[11px] text-ok">E{e.id}</span>
                     <span className="min-w-0 text-[12px] leading-snug text-fg-muted group-hover:text-fg">{e.summary}</span>
@@ -383,13 +382,13 @@ export function PrCard({ m, onOpen }: { m: Message; onOpen: () => void }) {
   const local = !!m.meta.local
   return (
     <AgentRow time={m.created_at}>
-      <div className="overflow-hidden rounded-2xl rounded-tl-md border border-ok/25 bg-[linear-gradient(180deg,rgb(52_211_153/0.07),rgb(52_211_153/0.015))]">
+      <div className="overflow-hidden rounded-2xl rounded-tl-md border border-ok/25 bg-surface">
         <div className="flex items-start gap-3 px-4 py-3">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-ok/30 bg-ok/10 text-ok">
+          <div className="mt-0.5 shrink-0 text-ok">
             <GitPullRequest className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ok">{local ? 'Fix saved as a patch' : 'Pull request opened'}</div>
+            <div className="text-[12px] font-medium text-ok">{local ? 'Fix saved as a patch' : 'Pull request opened'}</div>
             <div className="mt-0.5 text-[14px] font-medium text-fg">{m.meta.title}</div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 font-mono text-[11px] text-fg-subtle">
               <span>{m.meta.branch}</span>
@@ -406,7 +405,7 @@ export function PrCard({ m, onOpen }: { m: Message; onOpen: () => void }) {
                   View on GitHub <ExternalLink className="h-3 w-3" />
                 </a>
               )}
-              <button type="button" onClick={onOpen} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[12px] font-medium text-fg-muted hover:bg-white/[0.04] hover:text-fg">
+              <button type="button" onClick={onOpen} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[12px] font-medium text-fg-muted hover:bg-fg/[0.04] hover:text-fg">
                 <FileCode2 className="h-3.5 w-3.5" /> Diff and test output
               </button>
             </div>
@@ -489,7 +488,7 @@ function RunGroup({ runId, steps, live }: { runId: number; steps: Step[]; live: 
   return (
     <section>
       <div className="mb-2 flex items-center gap-2 text-[11.5px] text-fg-subtle">
-        <span className="font-semibold uppercase tracking-[0.08em]">Run {runId}</span>
+        <span className="font-medium">Run {runId}</span>
         {live && (
           <span className="flex items-center gap-1 text-brand-ink">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-ink" /> live
@@ -570,7 +569,7 @@ function StepRow({ s }: { s: Step }) {
 function Detail({ label, children, mono }: { label: string; children: ReactNode; mono?: boolean }) {
   return (
     <div>
-      <div className="mb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">{label}</div>
+      <div className="mb-0.5 text-[12px] font-medium text-fg-subtle">{label}</div>
       <div className={cn('max-h-48 overflow-auto whitespace-pre-wrap break-words text-[11.5px] leading-snug text-fg-muted', mono && 'font-mono')}>{children}</div>
     </div>
   )

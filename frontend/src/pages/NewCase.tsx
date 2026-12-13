@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
-import { ArrowUp, Bug, Lightbulb, PhoneOff, Scale, Sparkles, Wrench } from 'lucide-react'
+import { ArrowUp, Bug, Lightbulb, PhoneOff, Scale, Wrench } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -37,71 +36,57 @@ export default function NewCase() {
   }
 
   return (
-    <div className="relative h-full overflow-y-auto">
-      <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_50%_0%,black,transparent_60%)]" />
-      <div className="pointer-events-none absolute left-1/2 top-[-180px] h-[360px] w-[720px] -translate-x-1/2 rounded-full bg-brand/15 blur-[110px]" />
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto flex max-w-[720px] flex-col px-6 pb-16 pt-[9vh]">
+        <p className="text-[12.5px] text-fg-subtle">New request</p>
+        <h1 className="mt-1 text-[24px] font-semibold tracking-[-0.02em]">
+          What&rsquo;s getting in your way, {user?.name.split(' ')[0]}?
+        </h1>
+        <p className="mt-2 max-w-[560px] text-[14px] leading-relaxed text-fg-muted">
+          Write it the way you&rsquo;d tell a colleague. There&rsquo;s no form: the agent asks only what it can&rsquo;t find out
+          on its own, then investigates, fixes or writes the PRD, and keeps you posted until it&rsquo;s done.
+        </p>
 
-      <div className="relative mx-auto flex max-w-[760px] flex-col px-6 pb-16 pt-[12vh]">
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-center">
-          <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3 py-1 text-[12px] text-fg-muted">
-            <Sparkles className="h-3.5 w-3.5 text-brand-ink" /> Describe it the way you'd tell a colleague
-          </div>
-          <h1 className="text-[34px] font-semibold tracking-[-0.025em]">
-            What's getting in your way, {user?.name.split(' ')[0]}?
-          </h1>
-          <p className="mx-auto mt-3 max-w-lg text-[15px] leading-relaxed text-fg-muted">
-            No forms or templates. The agent asks only what it can't find out on its own, then investigates, fixes or
-            writes the PRD, and keeps you posted until it's done.
-          </p>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.08 }}
-          className="mt-10 rounded-2xl border border-line-strong bg-surface p-2 shadow-[var(--shadow-glow)]"
-        >
+        <div className="mt-7 rounded-lg border border-line-strong bg-surface shadow-[var(--shadow-card)] transition-shadow focus-within:border-brand focus-within:shadow-[var(--shadow-glow)]">
           <Textarea
             ref={ref}
             autoFocus
-            rows={4}
+            rows={5}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit()
             }}
             placeholder="e.g. Customers in Jaipur stopped getting WhatsApp reminders since last week…"
-            className="border-0 bg-transparent text-[15.5px] focus:ring-0"
+            aria-label="Describe the problem"
+            className="border-0 bg-transparent px-4 pt-3.5 text-[14.5px] shadow-none focus:ring-0"
           />
-          <div className="flex items-center justify-between px-2 pb-1">
-            <span className="flex items-center gap-1.5 text-[12px] text-fg-subtle"><Kbd>Ctrl</Kbd><Kbd>Enter</Kbd> to send</span>
-            <Button onClick={submit} loading={create.isPending} disabled={text.trim().length < 3} icon={<ArrowUp className="h-4 w-4" />}>
+          <div className="flex items-center justify-between border-t border-line px-3 py-2">
+            <span className="flex items-center gap-1 text-[12px] text-fg-subtle"><Kbd>Ctrl</Kbd><Kbd>Enter</Kbd><span className="ml-1">to send</span></span>
+            <Button onClick={submit} loading={create.isPending} disabled={text.trim().length < 3} icon={<ArrowUp className="h-3.5 w-3.5" />}>
               Start
             </Button>
           </div>
-        </motion.div>
+        </div>
 
-        <div className="mt-8">
-          <div className="mb-3 text-center text-[12px] font-medium uppercase tracking-[0.08em] text-fg-subtle">Try a scenario</div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {EXAMPLES.map((ex, i) => (
-              <motion.button
+        <div className="mt-9">
+          <div className="mb-2 text-[12.5px] font-medium text-fg-muted">Or start from one of the assignment scenarios</div>
+          <div className="overflow-hidden rounded-lg border border-line bg-surface">
+            {EXAMPLES.map((ex) => (
+              <button
                 key={ex.label}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.15 + i * 0.04 }}
                 onClick={() => {
                   setText(ex.text)
                   ref.current?.focus()
                 }}
-                className="group flex items-start gap-3 rounded-xl border border-line bg-surface/70 px-3.5 py-3 text-left transition-all hover:border-brand/35 hover:bg-surface-2"
+                className="group flex w-full items-start gap-3 border-b border-line px-4 py-2.5 text-left transition-colors last:border-0 hover:bg-surface-2"
               >
-                <ex.icon className="mt-0.5 h-4 w-4 shrink-0 text-fg-subtle group-hover:text-brand-ink" />
-                <div>
-                  <div className="text-[12px] font-medium text-fg-muted">{ex.label}</div>
-                  <div className="mt-0.5 text-[13px] leading-snug text-fg-subtle group-hover:text-fg-muted">"{ex.text}"</div>
+                <ex.icon className="mt-0.5 h-4 w-4 shrink-0 text-fg-subtle" strokeWidth={1.75} />
+                <div className="min-w-0">
+                  <div className="text-[13px] font-medium text-fg">{ex.label}</div>
+                  <div className="mt-0.5 text-[12.5px] leading-snug text-fg-subtle">&ldquo;{ex.text}&rdquo;</div>
                 </div>
-              </motion.button>
+              </button>
             ))}
           </div>
         </div>

@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
-import { ArrowRight, PlayCircle, Bug, CheckCircle2, Database, FileSearch, FileText, GitPullRequest, KeyRound, ScrollText, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Avatar, Button, Input, Wordmark } from '@/components/ui'
+import { Avatar, Button, Input, Spinner, Wordmark } from '@/components/ui'
 import { api, type User } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { cn, ROLE_LABEL } from '@/lib/utils'
@@ -47,154 +46,138 @@ export default function Login() {
   }
 
   return (
-    <div className="relative grid min-h-full lg:grid-cols-[1.1fr_1fr]">
-      {/* ---------------------------------------------------- brand panel */}
-      <section className="relative hidden overflow-hidden border-r border-line lg:block">
-        <div className="bg-grid absolute inset-0 [mask-image:radial-gradient(ellipse_at_30%_40%,black,transparent_75%)]" />
-        <div className="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-brand/20 blur-[120px]" />
-        <div className="absolute -bottom-48 right-0 h-[420px] w-[420px] rounded-full bg-brand-2/10 blur-[120px]" />
-
-        <div className="relative flex h-full flex-col justify-between p-12">
+    <div className="grid min-h-full lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      {/* ---------------------------------------------------- about panel */}
+      <section className="hidden border-r border-line bg-sidebar lg:block">
+        <div className="flex h-full flex-col justify-between px-12 py-10 xl:px-16">
           <Wordmark />
 
-          <div className="max-w-xl">
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand/10 px-3 py-1 text-[12px] font-medium text-brand-ink">
-                <Sparkles className="h-3.5 w-3.5" /> Autonomous product & engineering agent
-              </div>
-              <h1 className="text-[44px] font-semibold leading-[1.05] tracking-[-0.03em]">
-                Vague requests in.
-                <br />
-                <span className="text-gradient">Resolved work out.</span>
-              </h1>
-              <p className="mt-5 max-w-md text-[15.5px] leading-relaxed text-fg-muted">
-                CredResolve asks the questions an engineer would, investigates logs, data and code, ships a tested
-                fix or a signed-off PRD, and stays on the case until the requester says it is solved.
-              </p>
-            </motion.div>
+          <div className="max-w-[540px]">
+            <p className="text-[12.5px] font-medium text-fg-subtle">Autonomous product &amp; engineering agent</p>
+            <h1 className="mt-3 text-[34px] font-semibold leading-[1.12] tracking-[-0.025em] text-fg">
+              Takes a vague request and owns it until the person who asked says it&rsquo;s solved.
+            </h1>
+            <p className="mt-4 max-w-[480px] text-[14.5px] leading-relaxed text-fg-muted">
+              It asks what an engineer would ask, checks logs, data and code before guessing, ships a tested fix or a
+              signed-off PRD, and keeps following up after that.
+            </p>
 
-            <PipelineVisual />
+            <CaseLog />
+
+            <dl className="mt-8 grid grid-cols-3 gap-6 border-t border-line pt-6">
+              {PRINCIPLES.map((p) => (
+                <div key={p.t}>
+                  <dt className="text-[13px] font-semibold text-fg">{p.t}</dt>
+                  <dd className="mt-1 text-[12.5px] leading-relaxed text-fg-subtle">{p.d}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
 
-          <div className="flex items-center gap-6 text-[12.5px] text-fg-subtle">
-            <span className="flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5" /> No production writes, ever</span>
-            <span className="flex items-center gap-1.5"><ScrollText className="h-3.5 w-3.5" /> Every decision audited</span>
-          </div>
+          <p className="text-[12px] text-fg-subtle">Built for the CredResolve AI engineering assignment · runs on Gemini</p>
         </div>
       </section>
 
       {/* ---------------------------------------------------- sign in */}
-      <section className="flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-[440px]">
+      <section className="flex items-center justify-center bg-surface px-6 py-12">
+        <div className="w-full max-w-[420px]">
           <div className="mb-8 lg:hidden"><Wordmark /></div>
-          <h2 className="text-[26px] font-semibold tracking-tight">Choose a persona</h2>
-          <p className="mt-1.5 text-[14px] text-fg-muted">
-            Each demo account has a different role, so you can see the platform from every side.
+          <h2 className="text-[20px] font-semibold tracking-[-0.015em]">Sign in as a demo persona</h2>
+          <p className="mt-1.5 text-[13.5px] leading-relaxed text-fg-muted">
+            Each account has a different role, so you can see the same cases from every side.
           </p>
 
-          <div className="mt-7 space-y-2">
+          <div className="mt-6 overflow-hidden rounded-lg border border-line-strong shadow-[var(--shadow-card)]">
             {(users ?? Array.from({ length: 7 }, () => null)).map((u, i) =>
               u ? (
-                <PersonaRow key={u.id} user={u} busy={busy === u.email} onClick={() => signIn(u.email, DEMO_PASSWORD)} index={i} />
+                <PersonaRow key={u.id} user={u} busy={busy === u.email} onClick={() => signIn(u.email, DEMO_PASSWORD)} />
               ) : (
-                <div key={i} className="shimmer h-[62px] rounded-xl border border-line bg-surface" />
+                <div key={i} className="shimmer h-[56px] border-b border-line last:border-0" />
               ),
             )}
           </div>
 
-          <div className="mt-6">
+          <div className="mt-5">
             {!showForm ? (
-              <button onClick={() => setShowForm(true)} className="flex items-center gap-2 text-[13px] text-fg-subtle hover:text-fg-muted">
-                <KeyRound className="h-3.5 w-3.5" /> Sign in with email instead
+              <button onClick={() => setShowForm(true)} className="text-[13px] font-medium text-fg-muted underline decoration-line-strong underline-offset-4 hover:text-fg hover:decoration-fg-subtle">
+                Sign in with email and password
               </button>
             ) : (
-              <form onSubmit={onSubmit} className="space-y-3 rounded-2xl border border-line bg-surface p-4">
-                <Input type="email" placeholder="you@credresolve.dev" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required />
-                <Input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-                <Button type="submit" className="w-full" loading={busy === email}>Sign in</Button>
+              <form onSubmit={onSubmit} className="space-y-2.5">
+                <Input type="email" placeholder="you@credresolve.dev" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required aria-label="Email" />
+                <Input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required aria-label="Password" />
+                <Button type="submit" className="w-full justify-center" loading={busy === email}>Sign in</Button>
               </form>
             )}
           </div>
-          <div className="mt-8 flex items-start gap-2.5 rounded-xl border border-brand/20 bg-brand/[0.06] px-3.5 py-3 text-[12.5px] leading-relaxed text-fg-muted">
-            <PlayCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" />
-            <span>
-              <span className="font-medium text-fg">Reviewing?</span> Pick any persona, then open <span className="font-medium text-fg">Demo scenarios</span> to run each of the five scenarios with one click. Platform Admin can also inject faults.
-            </span>
+
+          <div className="mt-8 border-t border-line pt-5 text-[12.5px] leading-relaxed text-fg-muted">
+            <span className="font-medium text-fg">Reviewing the assignment?</span> Pick any persona, then open{' '}
+            <span className="font-medium text-fg">Demo scenarios</span> to run each of the five scenarios with one click.
+            Platform Admin can also inject faults. All demo accounts use the password{' '}
+            <code className="rounded-[3px] bg-fg/[0.06] px-1 font-mono text-[12px] text-fg">{DEMO_PASSWORD}</code>.
           </div>
-          <p className="mt-4 text-[12px] text-fg-subtle">Demo accounts share the password <code className="font-mono text-fg-muted">{DEMO_PASSWORD}</code>.</p>
         </div>
       </section>
     </div>
   )
 }
 
-function PersonaRow({ user, busy, onClick, index }: { user: User; busy: boolean; onClick: () => void; index: number }) {
+function PersonaRow({ user, busy, onClick }: { user: User; busy: boolean; onClick: () => void }) {
   return (
-    <motion.button
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.03 * index, duration: 0.3 }}
+    <button
       onClick={onClick}
       disabled={busy}
-      className={cn(
-        'group flex w-full items-center gap-3.5 rounded-xl border border-line bg-surface px-3.5 py-3 text-left transition-all',
-        'hover:border-brand/40 hover:bg-surface-2 hover:shadow-[var(--shadow-glow)]',
-      )}
+      className="group flex w-full items-center gap-3 border-b border-line bg-surface px-3.5 py-2.5 text-left transition-colors last:border-0 hover:bg-surface-2"
     >
-      <Avatar name={user.name} color={user.avatar_color} size={36} />
+      <Avatar name={user.name} color={user.avatar_color} size={30} />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate text-[14px] font-medium">{user.name}</span>
-          <span className="rounded-md bg-white/[0.06] px-1.5 py-px text-[10.5px] font-medium uppercase tracking-wide text-fg-muted">
-            {ROLE_LABEL[user.role]}
-          </span>
+        <div className="flex items-baseline gap-2">
+          <span className="truncate text-[13.5px] font-medium">{user.name}</span>
+          <span className="shrink-0 text-[12px] text-fg-subtle">{ROLE_LABEL[user.role]}</span>
         </div>
-        <div className="truncate text-[12.5px] text-fg-subtle">{user.title} · {ROLE_BLURB[user.role]}</div>
+        <div className="truncate text-[12px] text-fg-subtle">{ROLE_BLURB[user.role]}</div>
       </div>
-      <ArrowRight className={cn('h-4 w-4 text-fg-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-brand-ink', busy && 'animate-pulse')} />
-    </motion.button>
+      {busy ? <Spinner /> : <ArrowRight className="h-3.5 w-3.5 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" />}
+    </button>
   )
 }
 
-const STEPS = [
-  { icon: FileSearch, label: 'Asked which number and which day', tone: 'text-brand-ink' },
-  { icon: Database, label: 'Compared dashboard API with the ledger: ₹25,600 gap', tone: 'text-enhancement' },
-  { icon: Bug, label: 'Root cause: reversals counted, UTC day boundary', tone: 'text-bug' },
-  { icon: GitPullRequest, label: 'Fix PR opened · 26 tests passing', tone: 'text-ok' },
+const PRINCIPLES = [
+  { t: 'Asks before assuming', d: 'At most two sharp questions, after checking what it can find itself.' },
+  { t: 'Proves before fixing', d: 'Hypotheses are tested against logs, SQL and code, with evidence kept.' },
+  { t: 'Never writes production', d: 'Every tool call passes a policy engine; every step is audited.' },
 ]
 
-function PipelineVisual() {
+const LOG = [
+  { t: '09:41', who: 'Priya', text: '\u201cThe collection dashboard is showing incorrect numbers.\u201d', quote: true },
+  { t: '09:41', who: 'Agent', text: 'Asked which number and which day' },
+  { t: '09:43', who: 'Agent', text: 'Compared dashboard API with the ledger: \u20b925,600 gap' },
+  { t: '09:46', who: 'Agent', text: 'Root cause: reversals counted, UTC day boundary' },
+  { t: '09:52', who: 'Agent', text: 'Fix PR opened, 26 tests passing', ok: true },
+]
+
+/** An example case, set as a plain log: what the agent actually does, without decoration. */
+function CaseLog() {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.2, duration: 0.6 }}
-      className="glass mt-10 rounded-2xl border border-line-strong p-5 shadow-[var(--shadow-card)]"
-    >
-      <div className="flex items-center gap-3 border-b border-line pb-4">
-        <Avatar name="Priya Sharma" color="#f97316" size={28} />
-        <p className="text-[13.5px] text-fg">"The collection dashboard is showing incorrect numbers."</p>
+    <figure className="mt-8 overflow-hidden rounded-lg border border-line-strong bg-surface shadow-[var(--shadow-card)]">
+      <div className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-[12.5px]">
+        <span className="tabular text-fg-subtle">CR-1010</span>
+        <span className="truncate font-medium text-fg">Dashboard collected amount doesn&rsquo;t match the ledger</span>
+        <span className="ml-auto inline-flex h-5 shrink-0 items-center rounded-[4px] border border-bug/20 bg-bug/[0.07] px-1.5 text-[11.5px] font-medium text-bug">Bug</span>
       </div>
-      <ol className="mt-4 space-y-3">
-        {STEPS.map((s, i) => (
-          <motion.li
-            key={s.label}
-            initial={{ opacity: 0, x: -6 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5 + i * 0.35, duration: 0.35 }}
-            className="flex items-center gap-3 text-[13px]"
-          >
-            <div className="grid h-7 w-7 place-items-center rounded-lg border border-line bg-surface-2">
-              <s.icon className={cn('h-3.5 w-3.5', s.tone)} />
-            </div>
-            <span className="text-fg-muted">{s.label}</span>
-            {i === STEPS.length - 1 && <CheckCircle2 className="ml-auto h-4 w-4 text-ok" />}
-          </motion.li>
+      <ol className="px-4 py-3">
+        {LOG.map((l, i) => (
+          <li key={i} className="grid grid-cols-[42px_48px_minmax(0,1fr)] items-baseline gap-2 py-1 text-[12.5px]">
+            <span className="tabular font-mono text-[11.5px] text-fg-subtle">{l.t}</span>
+            <span className={cn('font-medium', l.who === 'Agent' ? 'text-fg' : 'text-fg-muted')}>{l.who}</span>
+            <span className={cn('text-fg-muted', l.quote && 'italic', l.ok && 'text-ok')}>{l.text}</span>
+          </li>
         ))}
       </ol>
-      <div className="mt-4 flex items-center gap-2 border-t border-line pt-4 text-[12px] text-fg-subtle">
-        <FileText className="h-3.5 w-3.5" /> Illustrative flow · the live agent decides each step itself
-      </div>
-    </motion.div>
+      <figcaption className="border-t border-line px-4 py-2 text-[11.5px] text-fg-subtle">
+        Illustrative. The live agent chooses each step itself.
+      </figcaption>
+    </figure>
   )
 }

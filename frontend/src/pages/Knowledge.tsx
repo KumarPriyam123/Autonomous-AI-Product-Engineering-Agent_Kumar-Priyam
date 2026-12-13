@@ -34,8 +34,8 @@ export default function Knowledge() {
               key={k.id}
               onClick={() => setKind(k.id)}
               className={cn(
-                'flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[12.5px] font-medium transition-colors',
-                kind === k.id ? 'border-brand/40 bg-brand/10 text-brand-ink' : 'border-line text-fg-muted hover:bg-white/[0.04]',
+                'flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[12.5px] font-medium transition-colors',
+                kind === k.id ? 'border-line-strong bg-surface text-fg shadow-[var(--shadow-card)]' : 'border-transparent text-fg-muted hover:bg-fg/[0.045] hover:text-fg',
               )}
             >
               <k.icon className="h-3.5 w-3.5" /> {k.label}
@@ -85,8 +85,8 @@ function KCard({ k, open, onToggle }: { k: KnowledgeItem; open: boolean; onToggl
 function AuthorityMeter({ value }: { value: number }) {
   return (
     <div className="flex items-center gap-1.5" title={`Authority ${value}/100: regulation > policy > wiki > chat`}>
-      <div className="h-1.5 w-12 overflow-hidden rounded-full bg-white/[0.06]">
-        <div className="h-full rounded-full bg-gradient-to-r from-brand to-brand-2" style={{ width: `${value}%` }} />
+      <div className="h-1.5 w-12 overflow-hidden rounded-full bg-fg/[0.06]">
+        <div className="h-full rounded-full bg-fg/60" style={{ width: `${value}%` }} />
       </div>
       <span className="font-mono text-[10.5px] text-fg-subtle">{value}</span>
     </div>
