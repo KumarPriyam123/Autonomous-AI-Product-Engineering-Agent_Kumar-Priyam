@@ -74,7 +74,7 @@ export default function CaseView() {
     <div className="flex h-full flex-col">
       <header className="border-b border-line px-3 pt-3 sm:px-6">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Link to="/cases" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-fg-subtle hover:bg-white/[0.05] hover:text-fg" aria-label="Back to cases">
+          <Link to="/cases" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-fg-subtle hover:bg-fg/[0.05] hover:text-fg" aria-label="Back to cases">
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0 flex-1 basis-[220px]">
@@ -125,7 +125,7 @@ export default function CaseView() {
                   onClick={() => setView(k)}
                   className={cn(
                     'flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors',
-                    view === k ? 'bg-white/[0.07] text-fg' : 'text-fg-subtle hover:text-fg-muted',
+                    view === k ? 'bg-fg/[0.07] text-fg' : 'text-fg-subtle hover:text-fg-muted',
                   )}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -147,12 +147,12 @@ export default function CaseView() {
             </div>
           )}
         </div>
-        {inspector && <div className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[2px] lg:hidden" onClick={() => setInspector(false)} aria-hidden />}
+        {inspector && <div className="fixed inset-0 z-30 bg-black/25 lg:hidden" onClick={() => setInspector(false)} aria-hidden />}
         <aside
           aria-label="Case details"
           className={cn(
-            'min-h-0 flex-col border-l border-line bg-[#0b0b0f]',
-            inspector ? 'fixed inset-y-0 right-0 z-40 flex w-full max-w-[420px] shadow-[0_0_80px_-10px_rgb(0_0_0/0.9)] lg:static lg:z-auto lg:max-w-none lg:shadow-none' : 'hidden',
+            'min-h-0 flex-col border-l border-line bg-sidebar',
+            inspector ? 'fixed inset-y-0 right-0 z-40 flex w-full max-w-[420px] shadow-[var(--shadow-pop)] lg:static lg:z-auto lg:max-w-none lg:shadow-none' : 'hidden',
           )}
         >
           <div className="flex items-center gap-1 border-b border-line px-3 py-2" role="tablist" aria-label="Case details">
@@ -168,7 +168,7 @@ export default function CaseView() {
                 onClick={() => setTab(k)}
                 className={cn(
                   'flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium transition-colors',
-                  tab === k ? 'bg-white/[0.07] text-fg' : 'text-fg-subtle hover:text-fg-muted',
+                  tab === k ? 'bg-fg/[0.07] text-fg' : 'text-fg-subtle hover:text-fg-muted',
                 )}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -267,7 +267,7 @@ function Conversation({ c, inv, onEvidence, onInvestigation, onProduct }: { c: C
         </div>
       </div>
 
-      <div className="border-t border-line bg-bg/90 px-3 py-3 backdrop-blur sm:px-6 sm:py-4">
+      <div className="border-t border-line bg-bg px-3 py-3 sm:px-6 sm:py-4">
         <div className="mx-auto max-w-[760px]">
           <div className="rounded-2xl border border-line-strong bg-surface p-1.5 focus-within:border-brand/50 focus-within:shadow-[var(--shadow-glow)]">
             <Textarea
@@ -325,7 +325,7 @@ function Bubble({ m, mine, caseId, vote }: { m: Message; mine: boolean; caseId: 
         <div
           className={cn(
             'inline-block rounded-2xl px-4 py-3 text-left',
-            isAgent ? 'rounded-tl-md border border-line bg-surface' : 'rounded-tr-md bg-[#232036] text-fg',
+            isAgent ? 'rounded-tl-md border border-line bg-surface' : 'rounded-tr-md border border-line bg-surface-2 text-fg',
           )}
         >
           <div className="prose-chat">
@@ -355,7 +355,7 @@ function Overview({ c }: { c: CaseDetail }) {
             <button
               type="button"
               onClick={() => setEditing(true)}
-              className="-mt-2 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-fg-subtle hover:bg-white/[0.05] hover:text-fg"
+              className="-mt-2 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-fg-subtle hover:bg-fg/[0.05] hover:text-fg"
             >
               <PencilLine className="h-3 w-3" /> Override
             </button>
@@ -477,7 +477,7 @@ function ReopenControl({ c }: { c: CaseDetail }) {
     <div className="relative">
       <Button size="sm" variant="outline" onClick={() => setOpen((o) => !o)} icon={<RotateCcw className="h-3.5 w-3.5" />}>Reopen</Button>
       {open && (
-        <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="absolute right-0 top-10 z-40 w-[340px] rounded-2xl border border-line-strong bg-surface-2 p-3 shadow-[0_24px_64px_-16px_rgb(0_0_0/0.8)]">
+        <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="absolute right-0 top-10 z-40 w-[340px] rounded-2xl border border-line-strong bg-surface-2 p-3 shadow-[var(--shadow-pop)]">
           <div className="text-[13px] font-medium">What is still wrong?</div>
           <Textarea autoFocus rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-2 text-[13px]" placeholder="e.g. The 7 pm cut-off is back for Jaipur since this morning." aria-label="Reason to reopen" />
           <div className="mt-2 flex justify-end gap-2">
@@ -599,7 +599,7 @@ function DiffPreview({ attempt }: { attempt?: FixAttempt }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-[12px] font-medium text-fg-muted hover:bg-white/[0.04] hover:text-fg"
+        className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-[12px] font-medium text-fg-muted hover:bg-fg/[0.04] hover:text-fg"
       >
         <ChevronRight className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-90')} />
         {open ? 'Hide' : 'Preview'} the change

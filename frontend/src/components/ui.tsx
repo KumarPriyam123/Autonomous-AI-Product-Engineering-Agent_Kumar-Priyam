@@ -1,5 +1,5 @@
 import { AlertTriangle, Loader2, RotateCw } from 'lucide-react'
-import { Component, forwardRef, useId, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { Component, forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { Link } from 'react-router-dom'
 import { cn, initials } from '@/lib/utils'
 
@@ -9,17 +9,17 @@ type ButtonSize = 'sm' | 'md' | 'lg' | 'icon'
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    'bg-gradient-to-b from-[#9d90ff] to-[#7a68ff] text-white shadow-[0_1px_0_0_rgb(255_255_255/0.25)_inset,0_8px_24px_-8px_rgb(139_123_255/0.6)] hover:brightness-110 active:brightness-95',
-  secondary: 'bg-surface-3 text-fg border border-line-strong hover:bg-[#23232e]',
-  outline: 'border border-line-strong text-fg hover:bg-white/[0.04]',
-  ghost: 'text-fg-muted hover:text-fg hover:bg-white/[0.05]',
-  danger: 'bg-danger/15 text-danger border border-danger/25 hover:bg-danger/25',
+    'bg-fg text-white shadow-[0_1px_0_0_rgb(255_255_255/0.12)_inset] hover:bg-[#33332f] active:bg-black',
+  secondary: 'bg-surface text-fg border border-line-strong shadow-[var(--shadow-card)] hover:bg-surface-2',
+  outline: 'bg-surface border border-line-strong text-fg hover:bg-surface-2',
+  ghost: 'text-fg-muted hover:text-fg hover:bg-fg/[0.05]',
+  danger: 'bg-surface text-danger border border-danger/30 hover:bg-danger/[0.06]',
 }
 const sizes: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-[13px] gap-1.5 rounded-lg',
-  md: 'h-9 px-4 text-sm gap-2 rounded-[10px]',
-  lg: 'h-11 px-5 text-[15px] gap-2 rounded-xl',
-  icon: 'h-9 w-9 rounded-[10px] justify-center',
+  sm: 'h-7 px-2.5 text-[12.5px] gap-1.5 rounded-md',
+  md: 'h-8 px-3 text-[13px] gap-1.5 rounded-md',
+  lg: 'h-10 px-4 text-[14px] gap-2 rounded-lg',
+  icon: 'h-8 w-8 rounded-md justify-center',
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -38,7 +38,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex select-none items-center font-medium transition-all duration-150 disabled:pointer-events-none disabled:opacity-50',
+        'inline-flex select-none items-center whitespace-nowrap font-medium transition-colors duration-100 disabled:pointer-events-none disabled:opacity-50',
         variants[variant],
         sizes[size],
         className,
@@ -55,7 +55,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)]', className)}
+      className={cn('rounded-lg border border-line bg-surface shadow-[var(--shadow-card)]', className)}
       {...props}
     />
   )
@@ -63,12 +63,12 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 
 export function CardHeader({ title, subtitle, action, icon }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+    <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-3">
       <div className="flex items-start gap-3">
         {icon && <div className="mt-0.5 text-fg-subtle">{icon}</div>}
         <div>
-          <h3 className="text-[14px] font-semibold tracking-tight text-fg">{title}</h3>
-          {subtitle && <p className="mt-0.5 text-[13px] text-fg-subtle">{subtitle}</p>}
+          <h3 className="text-[13.5px] font-semibold text-fg">{title}</h3>
+          {subtitle && <p className="mt-0.5 text-[12.5px] text-fg-subtle">{subtitle}</p>}
         </div>
       </div>
       {action}
@@ -85,8 +85,8 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     <input
       ref={ref}
       className={cn(
-        'h-10 w-full rounded-[10px] border border-line-strong bg-surface-2 px-3 text-sm text-fg placeholder:text-fg-subtle',
-        'transition-colors focus:border-brand/60 focus:bg-surface-3 focus:outline-none focus:ring-4 focus:ring-brand/15',
+        'h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-[13.5px] text-fg placeholder:text-fg-subtle shadow-[var(--shadow-card)]',
+        'transition-colors focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/12',
         className,
       )}
       {...props}
@@ -100,8 +100,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
       <textarea
         ref={ref}
         className={cn(
-          'w-full resize-none rounded-xl border border-line-strong bg-surface-2 px-3.5 py-3 text-[14.5px] leading-relaxed text-fg placeholder:text-fg-subtle',
-          'transition-colors focus:border-brand/60 focus:outline-none focus:ring-4 focus:ring-brand/15',
+          'w-full resize-none rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-[14px] leading-relaxed text-fg placeholder:text-fg-subtle',
+          'transition-colors focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/12',
           className,
         )}
         {...props}
@@ -112,16 +112,16 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 
 /* ------------------------------------------------------------------ Badge */
 const tones = {
-  neutral: 'bg-white/[0.06] text-fg-muted border-white/[0.08]',
-  brand: 'bg-brand/12 text-brand-ink border-brand/25',
-  bug: 'bg-bug/10 text-bug border-bug/25',
-  feature: 'bg-feature/10 text-feature border-feature/25',
-  enhancement: 'bg-enhancement/10 text-enhancement border-enhancement/25',
-  config: 'bg-config/10 text-config border-config/25',
-  duplicate: 'bg-duplicate/10 text-duplicate border-duplicate/25',
-  ok: 'bg-ok/10 text-ok border-ok/25',
-  warn: 'bg-warn/10 text-warn border-warn/25',
-  danger: 'bg-danger/10 text-danger border-danger/25',
+  neutral: 'bg-surface text-fg-muted border-line-strong',
+  brand: 'bg-brand/[0.07] text-brand-ink border-brand/20',
+  bug: 'bg-bug/[0.07] text-bug border-bug/20',
+  feature: 'bg-feature/[0.07] text-feature border-feature/20',
+  enhancement: 'bg-enhancement/[0.07] text-enhancement border-enhancement/20',
+  config: 'bg-config/[0.07] text-config border-config/20',
+  duplicate: 'bg-duplicate/[0.07] text-duplicate border-duplicate/20',
+  ok: 'bg-ok/[0.07] text-ok border-ok/20',
+  warn: 'bg-warn/[0.07] text-warn border-warn/20',
+  danger: 'bg-danger/[0.07] text-danger border-danger/20',
 } as const
 export type Tone = keyof typeof tones
 
@@ -129,7 +129,7 @@ export function Badge({ tone = 'neutral', className, children, dot }: { tone?: T
   return (
     <span
       className={cn(
-        'inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-[11.5px] font-medium',
+        'inline-flex h-5 items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-1.5 text-[11.5px] font-medium',
         tones[tone],
         className,
       )}
@@ -157,12 +157,13 @@ export function stageTone(stage: string): Tone {
 export function Avatar({ name, color, size = 32, className }: { name: string; color?: string; size?: number; className?: string }) {
   return (
     <div
-      className={cn('grid shrink-0 place-items-center rounded-full font-semibold text-white ring-1 ring-white/10', className)}
+      className={cn('grid shrink-0 place-items-center rounded-full font-medium text-white', className)}
       style={{
         width: size,
         height: size,
-        fontSize: size * 0.38,
-        background: `linear-gradient(135deg, ${color ?? '#6366f1'}, ${color ?? '#6366f1'}99)`,
+        fontSize: size * 0.36,
+        letterSpacing: '0.02em',
+        background: color ?? '#55554f',
       }}
       aria-hidden
     >
@@ -174,41 +175,33 @@ export function Avatar({ name, color, size = 32, className }: { name: string; co
 export function AgentAvatar({ size = 32, thinking }: { size?: number; thinking?: boolean }) {
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      {thinking && <div className="absolute -inset-1 animate-pulse-soft rounded-full bg-brand/30 blur-md" />}
-      <div className="relative grid h-full w-full place-items-center rounded-full bg-[#14141c] ring-1 ring-brand/40">
-        <Logo size={size * 0.62} />
+      <div className="grid h-full w-full place-items-center rounded-full bg-fg">
+        <Logo size={size * 0.62} bare />
       </div>
+      {thinking && (
+        <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 animate-pulse-soft rounded-full border-2 border-bg bg-brand" aria-hidden />
+      )}
     </div>
   )
 }
 
 /* ------------------------------------------------------------------ Logo */
-export function Logo({ size = 28 }: { size?: number }) {
-  // Unique gradient id per instance: a shared id breaks when the first copy sits in a hidden element.
-  const id = `cr-g-${useId().replace(/:/g, '')}`
+/** The mark: an open "C" that closes on a settled square. Monochrome by design. */
+export function Logo({ size = 28, bare }: { size?: number; bare?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden>
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#a99dff" />
-          <stop offset="1" stopColor="#2dd4bf" />
-        </linearGradient>
-      </defs>
-      <path d="M22 9.5a9 9 0 1 0 0 13" stroke={`url(#${id})`} strokeWidth="3.4" strokeLinecap="round" />
-      <circle cx="22.6" cy="16" r="2.6" fill={`url(#${id})`} />
+      {!bare && <rect width="32" height="32" rx="7" fill="#1c1c1a" />}
+      <path d="M20.5 11a7 7 0 1 0 0 10" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+      <rect x="19.4" y="14.4" width="3.2" height="3.2" rx="0.6" fill="#fff" />
     </svg>
   )
 }
 
 export function Wordmark() {
   return (
-    <div className="flex items-center gap-2.5">
-      <div className="grid h-8 w-8 place-items-center rounded-[10px] bg-[#111117] ring-1 ring-white/10">
-        <Logo size={20} />
-      </div>
-      <span className="text-[15px] font-semibold tracking-tight">
-        Cred<span className="text-gradient">Resolve</span>
-      </span>
+    <div className="flex items-center gap-2">
+      <Logo size={22} />
+      <span className="text-[14px] font-semibold tracking-[-0.01em] text-fg">CredResolve</span>
     </div>
   )
 }
@@ -220,29 +213,29 @@ export function Spinner({ className }: { className?: string }) {
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-line-strong bg-surface-3 px-1.5 font-mono text-[10.5px] text-fg-muted">
+    <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] border border-line-strong bg-surface px-1 font-sans text-[10.5px] font-medium text-fg-subtle">
       {children}
     </kbd>
   )
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('shimmer rounded-lg bg-white/[0.04]', className)} />
+  return <div className={cn('shimmer rounded-md bg-fg/[0.04]', className)} />
 }
 
 export function EmptyState({ icon, title, body, action }: { icon: ReactNode; title: string; body: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-      <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-line bg-surface-2 text-fg-muted">{icon}</div>
-      <h3 className="text-[15px] font-semibold">{title}</h3>
-      <p className="mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-fg-subtle">{body}</p>
+      <div className="mb-3 text-fg-subtle [&_svg]:h-5 [&_svg]:w-5">{icon}</div>
+      <h3 className="text-[14px] font-semibold">{title}</h3>
+      <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-fg-subtle">{body}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   )
 }
 
 export function SectionLabel({ children }: { children: ReactNode }) {
-  return <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">{children}</div>
+  return <div className="mb-2 text-[12px] font-medium text-fg-subtle">{children}</div>
 }
 
 export function Switch({ checked, onChange, disabled, label }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label?: string }) {
@@ -256,7 +249,7 @@ export function Switch({ checked, onChange, disabled, label }: { checked: boolea
       onClick={() => onChange(!checked)}
       className={cn(
         'relative h-5 w-9 shrink-0 rounded-full border transition-colors disabled:opacity-50',
-        checked ? 'border-danger/40 bg-danger/70' : 'border-line-strong bg-surface-3',
+        checked ? 'border-danger bg-danger' : 'border-line-strong bg-surface-3',
       )}
     >
       <span
@@ -276,11 +269,11 @@ export function ErrorState({ error, onRetry, compact }: { error: unknown; onRetr
   const title = status === 403 ? 'You don’t have access to this' : status === 404 ? 'Not found' : 'Couldn’t load this'
   return (
     <div role="alert" className={cn('flex flex-col items-center justify-center px-6 text-center', compact ? 'py-6' : 'py-16')}>
-      <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-danger/25 bg-danger/10 text-danger">
+      <div className="mb-3 text-danger">
         <AlertTriangle className="h-5 w-5" />
       </div>
-      <h3 className="text-[15px] font-semibold">{title}</h3>
-      <p className="mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-fg-subtle">{msg}</p>
+      <h3 className="text-[14px] font-semibold">{title}</h3>
+      <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-fg-subtle">{msg}</p>
       {onRetry && status !== 403 && status !== 404 && (
         <Button variant="outline" size="sm" className="mt-5" icon={<RotateCw className="h-3.5 w-3.5" />} onClick={onRetry}>
           Try again
@@ -311,30 +304,43 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
 export function StatTile({ icon, label, value, sub, tone, to }: { icon?: ReactNode; label: string; value: ReactNode; sub?: ReactNode; tone?: 'warn' | 'danger' | 'ok' | 'brand'; to?: string }) {
   const body = (
     <>
-      <div className="flex items-center gap-1.5 text-[12px] text-fg-subtle">
+      <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-fg-muted [&_svg]:text-fg-subtle">
         {icon}
         {label}
       </div>
-      <div
-        className={cn(
-          'mt-2 font-mono text-[26px] font-semibold leading-none tracking-tight',
-          tone === 'warn' && 'text-warn',
-          tone === 'danger' && 'text-danger',
-          tone === 'ok' && 'text-ok',
-          tone === 'brand' && 'text-brand-ink',
+      <div className="mt-2.5 flex items-baseline gap-2">
+        <span className="tabular text-[26px] font-semibold leading-none tracking-[-0.02em] text-fg">{value}</span>
+        {tone && (
+          <span
+            className={cn(
+              'h-1.5 w-1.5 -translate-y-1 rounded-full',
+              tone === 'warn' && 'bg-warn',
+              tone === 'danger' && 'bg-danger',
+              tone === 'ok' && 'bg-ok',
+              tone === 'brand' && 'bg-brand',
+            )}
+            aria-hidden
+          />
         )}
-      >
-        {value}
       </div>
-      {sub && <div className="mt-2 text-[12px] leading-snug text-fg-subtle">{sub}</div>}
+      {sub && <div className="mt-1.5 text-[12px] leading-snug text-fg-subtle">{sub}</div>}
     </>
   )
-  const cls = 'block rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]'
+  const cls = 'block bg-surface px-4 py-3.5'
   return to ? (
-    <Link to={to} className={cn(cls, 'transition-colors hover:border-line-strong hover:bg-surface-2')}>
+    <Link to={to} className={cn(cls, 'transition-colors hover:bg-surface-2')}>
       {body}
     </Link>
   ) : (
     <div className={cls}>{body}</div>
+  )
+}
+
+/** A row of stat tiles sharing one frame and hairline dividers, rather than separate floating cards. */
+export function StatGrid({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn('grid gap-px overflow-hidden rounded-lg border border-line bg-line shadow-[var(--shadow-card)]', className)}>
+      {children}
+    </div>
   )
 }

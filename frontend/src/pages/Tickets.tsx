@@ -36,7 +36,7 @@ export default function Tickets() {
           all.length > 0 && (
             <div className="flex items-center gap-4 text-[12.5px] text-fg-muted">
               <span className="flex items-center gap-2">
-                <span className="relative h-1.5 w-28 overflow-hidden rounded-full bg-white/[0.08]" role="meter" aria-valuemin={0} aria-valuemax={all.length} aria-valuenow={done} aria-label="Tickets done">
+                <span className="relative h-1.5 w-28 overflow-hidden rounded-full bg-fg/[0.08]" role="meter" aria-valuemin={0} aria-valuemax={all.length} aria-valuenow={done} aria-label="Tickets done">
                   <span className="absolute inset-y-0 left-0 rounded-full bg-ok" style={{ width: `${(done / all.length) * 100}%` }} />
                 </span>
                 <span className="font-mono">{done}/{all.length}</span> done
@@ -58,7 +58,7 @@ export default function Tickets() {
               aria-pressed={filter === k}
               className={cn(
                 'flex h-8 items-center rounded-lg border px-3 text-[12.5px] font-medium transition-colors',
-                filter === k ? 'border-brand/40 bg-brand/10 text-brand-ink' : 'border-line text-fg-muted hover:bg-white/[0.04]',
+                filter === k ? 'border-line-strong bg-surface text-fg shadow-[var(--shadow-card)]' : 'border-transparent text-fg-muted hover:bg-fg/[0.045] hover:text-fg',
               )}
             >
               {label}
@@ -97,7 +97,7 @@ export default function Tickets() {
               {TICKET_ORDER.map((s) => {
                 const col = shown.filter((t) => t.status === s)
                 return (
-                  <section key={s} className="flex min-h-0 flex-col rounded-2xl border border-line bg-[#0b0b0f]" aria-label={TICKET_STATUS[s].label}>
+                  <section key={s} className="flex min-h-0 flex-col rounded-2xl border border-line bg-sidebar" aria-label={TICKET_STATUS[s].label}>
                     <header className="flex items-center gap-2 px-3.5 py-3">
                       <span className={cn('h-2 w-2 rounded-full', TICKET_STATUS[s].dot)} />
                       <h2 className="text-[12.5px] font-semibold">{TICKET_STATUS[s].label}</h2>
@@ -183,7 +183,7 @@ function TicketDrawer({ t, onClose }: { t: Ticket; onClose: () => void }) {
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 24, opacity: 0 }}
       transition={{ duration: 0.18 }}
-      className="absolute inset-y-0 right-0 z-30 flex w-full max-w-[440px] flex-col border-l border-line bg-[#0d0d12] shadow-[-24px_0_64px_-24px_rgb(0_0_0/0.8)]"
+      className="absolute inset-y-0 right-0 z-30 flex w-full max-w-[440px] flex-col border-l border-line bg-surface shadow-[var(--shadow-pop)]"
       aria-label={`${t.key} details`}
     >
       <div className="flex items-start gap-3 border-b border-line px-5 py-4">
@@ -198,7 +198,7 @@ function TicketDrawer({ t, onClose }: { t: Ticket; onClose: () => void }) {
             <ArrowUpRight className="ml-0.5 inline h-3 w-3" />
           </Link>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-fg-subtle hover:bg-white/[0.06] hover:text-fg">
+        <button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-fg-subtle hover:bg-fg/[0.06] hover:text-fg">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -218,7 +218,7 @@ function TicketDrawer({ t, onClose }: { t: Ticket; onClose: () => void }) {
                   onClick={() => t.status !== s && choose(s)}
                   className={cn(
                     'h-8 rounded-lg text-[11.5px] font-medium transition-colors',
-                    t.status === s ? 'bg-white/[0.08] text-fg' : 'text-fg-subtle hover:bg-white/[0.04] hover:text-fg-muted',
+                    t.status === s ? 'bg-fg/[0.08] text-fg' : 'text-fg-subtle hover:bg-fg/[0.04] hover:text-fg-muted',
                     pending === s && 'bg-danger/10 text-danger',
                   )}
                 >
@@ -242,7 +242,7 @@ function TicketDrawer({ t, onClose }: { t: Ticket; onClose: () => void }) {
           <div className="flex items-start gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.06] px-3.5 py-3 text-[13px] text-fg">
             <Ban className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-danger">Blocked</div>
+              <div className="text-[12px] font-medium text-danger">Blocked</div>
               {t.blocked_reason}
             </div>
           </div>

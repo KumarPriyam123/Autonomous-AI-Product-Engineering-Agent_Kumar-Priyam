@@ -62,8 +62,8 @@ export default function Approvals() {
                 setSelected(null)
               }}
               className={cn(
-                'flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[12.5px] font-medium transition-colors',
-                state === k ? 'border-brand/40 bg-brand/10 text-brand-ink' : 'border-line text-fg-muted hover:bg-white/[0.04]',
+                'flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[12.5px] font-medium transition-colors',
+                state === k ? 'border-line-strong bg-surface text-fg shadow-[var(--shadow-card)]' : 'border-transparent text-fg-muted hover:bg-fg/[0.045] hover:text-fg',
               )}
             >
               <Icon className="h-3.5 w-3.5" /> {label}
@@ -87,7 +87,7 @@ export default function Approvals() {
         />
       ) : (
         <div className="grid min-h-0 flex-1 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <div className="max-h-[40vh] min-h-0 overflow-y-auto border-b border-line bg-[#0b0b0f] p-3 lg:max-h-none lg:border-b-0 lg:border-r">
+          <div className="max-h-[40vh] min-h-0 overflow-y-auto border-b border-line bg-sidebar p-3 lg:max-h-none lg:border-b-0 lg:border-r">
             {mine.length > 0 && <Group label={state === 'pending' ? 'Waiting on you' : 'Decided'} items={mine} current={current} onPick={setSelected} />}
             {others.length > 0 && <Group label={state === 'pending' ? 'Waiting on others' : 'Other'} items={others} current={current} onPick={setSelected} />}
           </div>
@@ -103,7 +103,7 @@ export default function Approvals() {
 function Group({ label, items, current, onPick }: { label: string; items: Item[]; current?: Item; onPick: (k: string) => void }) {
   return (
     <div className="mb-4">
-      <div className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">{label} · {items.length}</div>
+      <div className="mb-1.5 px-2 text-[12px] font-medium text-fg-subtle">{label} · {items.length}</div>
       <div className="space-y-1">
         {items.map((i) => {
           const k = itemKey(i)
@@ -114,7 +114,7 @@ function Group({ label, items, current, onPick }: { label: string; items: Item[]
               onClick={() => onPick(k)}
               className={cn(
                 'w-full rounded-xl border px-3 py-2.5 text-left transition-colors',
-                active ? 'border-brand/40 bg-brand/[0.07]' : 'border-transparent hover:bg-white/[0.035]',
+                active ? 'border-brand/40 bg-brand/[0.07]' : 'border-transparent hover:bg-fg/[0.035]',
               )}
             >
               {i.kind === 'approval' ? <ApprovalRow a={i.a} /> : <ConflictRow c={i.c} />}
@@ -174,7 +174,7 @@ function ApprovalDetail({ a }: { a: Approval }) {
           <div className="prose-chat mt-2 text-fg-muted"><ReactMarkdown remarkPlugins={[remarkGfm]}>{a.details.summary}</ReactMarkdown></div>
         )}
         {a.kind === 'tool_call' && (
-          <div className="mt-3 rounded-xl border border-line bg-black/20 px-3 py-2.5 font-mono text-[12px] text-fg-muted">
+          <div className="mt-3 rounded-xl border border-line bg-surface-2 px-3 py-2.5 font-mono text-[12px] text-fg-muted">
             {a.details.tool}({JSON.stringify(a.details.args ?? {})})
             {a.details.why && <div className="mt-1 font-sans text-fg-subtle">Why: {a.details.why}</div>}
           </div>

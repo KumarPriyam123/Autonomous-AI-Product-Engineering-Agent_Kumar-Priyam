@@ -74,13 +74,13 @@ export function ValidationCard({ m, c, live }: { m: Message; c: CaseDetail; live
   })
   return (
     <AgentRow time={m.created_at}>
-      <div className="overflow-hidden rounded-2xl rounded-tl-md border border-brand-2/25 bg-[linear-gradient(180deg,rgb(45_212_191/0.07),rgb(45_212_191/0.012))]">
+      <div className="overflow-hidden rounded-2xl rounded-tl-md border border-line bg-surface">
         <div className="flex items-start gap-3 px-4 py-3.5">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-brand-2/30 bg-brand-2/10 text-brand-2">
+          <div className="mt-0.5 shrink-0 text-fg-subtle">
             <CheckCheck className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-2">Is it solved for you?</div>
+            <div className="text-[12px] font-medium text-brand-ink">Is it solved for you?</div>
             <p className="mt-1 whitespace-pre-line text-[13.5px] leading-relaxed text-fg-muted">{m.content.replaceAll('**', '')}</p>
             {canAnswer && !notSolved && (
               <div className="mt-3 flex gap-2">
@@ -128,20 +128,20 @@ export function LifecycleEvent({ m }: { m: Message }) {
     const confirmed = (m.meta.outcome as string) === 'confirmed'
     return (
       <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-3">
-        <div className="h-px flex-1 bg-gradient-to-r from-transparent to-ok/30" />
+        <div className="h-px flex-1 bg-ok/25" />
         <div className={cn('flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium', confirmed ? 'border-ok/30 bg-ok/10 text-ok' : 'border-line-strong bg-surface-2 text-fg-muted')}>
           {confirmed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <CircleSlash className="h-3.5 w-3.5" />}
           {confirmed ? `Resolved · confirmed by ${String(m.meta.actor_name ?? 'the requester')}` : 'Closed without confirmation'}
           <span className="font-normal text-fg-subtle">{formatTime(m.created_at)}</span>
         </div>
-        <div className="h-px flex-1 bg-gradient-to-l from-transparent to-ok/30" />
+        <div className="h-px flex-1 bg-ok/25" />
       </motion.div>
     )
   }
   if (k === 'case_reopened') {
     return (
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-warn/25 bg-warn/[0.05] px-4 py-3">
-        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-warn">
+        <div className="flex items-center gap-2 text-[12px] font-medium text-warn">
           <RotateCcw className="h-3.5 w-3.5" /> Reopened{Number(m.meta.reopen_count) > 1 ? ` (${m.meta.reopen_count}x)` : ''}
           <span className="ml-auto font-normal normal-case tracking-normal text-fg-subtle">{formatTime(m.created_at)}</span>
         </div>
@@ -176,7 +176,7 @@ export function FollowupNudge({ m }: { m: Message }) {
       <div className="inline-flex items-start gap-2.5 rounded-2xl rounded-tl-md border border-warn/20 bg-warn/[0.04] px-4 py-3">
         <AlarmClock className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-warn">Follow-up {m.meta.attempt ? `· ${m.meta.attempt} of ${m.meta.max_attempts}` : ''}</div>
+          <div className="text-[12px] font-medium text-warn">Follow-up {m.meta.attempt ? `· ${m.meta.attempt} of ${m.meta.max_attempts}` : ''}</div>
           <p className="mt-0.5 text-[13.5px] leading-relaxed text-fg-muted">{m.content}</p>
         </div>
       </div>
@@ -213,7 +213,7 @@ export function FeedbackBar({ caseId, messageId, mine }: { caseId: number; messa
           aria-label="Helpful"
           aria-pressed={verdict === 'up'}
           onClick={() => send.mutate({ verdict: 'up' })}
-          className={cn('grid h-6 w-6 place-items-center rounded-md text-fg-subtle hover:bg-white/[0.06] hover:text-fg', verdict === 'up' && 'text-ok')}
+          className={cn('grid h-6 w-6 place-items-center rounded-md text-fg-subtle hover:bg-fg/[0.06] hover:text-fg', verdict === 'up' && 'text-ok')}
         >
           <ThumbsUp className="h-3.5 w-3.5" />
         </button>
@@ -222,7 +222,7 @@ export function FeedbackBar({ caseId, messageId, mine }: { caseId: number; messa
           aria-label="Not helpful, correct the agent"
           aria-pressed={verdict === 'down'}
           onClick={() => setOpen((o) => !o)}
-          className={cn('grid h-6 w-6 place-items-center rounded-md text-fg-subtle hover:bg-white/[0.06] hover:text-fg', verdict === 'down' && 'text-danger')}
+          className={cn('grid h-6 w-6 place-items-center rounded-md text-fg-subtle hover:bg-fg/[0.06] hover:text-fg', verdict === 'down' && 'text-danger')}
         >
           <ThumbsDown className="h-3.5 w-3.5" />
         </button>
@@ -292,7 +292,7 @@ export function FollowupRow({ f, showCase }: { f: Followup; showCase?: boolean }
         <span className="truncate">→ {f.target_name || f.target_role || 'requester'}</span>
         <span className="flex shrink-0 items-center gap-1" title={`${f.attempts} of ${f.max_attempts} reminders sent`}>
           {Array.from({ length: f.max_attempts }).map((_, i) => (
-            <span key={i} className={cn('h-1.5 w-1.5 rounded-full', i < f.attempts ? 'bg-warn' : 'bg-white/10')} />
+            <span key={i} className={cn('h-1.5 w-1.5 rounded-full', i < f.attempts ? 'bg-warn' : 'bg-fg/10')} />
           ))}
         </span>
       </div>
@@ -331,7 +331,7 @@ export function MemoryPanel({ c }: { c: CaseDetail }) {
                 {e.case && <div className="text-[11px] text-fg-subtle">learned on {e.case}</div>}
               </div>
               {own && (
-                <button type="button" onClick={() => forget.mutate(e.key)} aria-label={`Forget ${e.key}`} className="grid h-6 w-6 place-items-center rounded-md text-fg-subtle opacity-0 hover:bg-white/[0.06] hover:text-danger focus:opacity-100 group-hover:opacity-100">
+                <button type="button" onClick={() => forget.mutate(e.key)} aria-label={`Forget ${e.key}`} className="grid h-6 w-6 place-items-center rounded-md text-fg-subtle opacity-0 hover:bg-fg/[0.06] hover:text-danger focus:opacity-100 group-hover:opacity-100">
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -372,7 +372,7 @@ export function PrActions({ caseId, attemptId }: { caseId: number; attemptId?: n
 }
 
 /* ------------------------------------------------------------------ notification bell */
-const NOTIF_ICON: Record<string, string> = { approval: 'text-warn', escalation: 'text-danger', followup: 'text-warn', validation: 'text-brand-2', ticket: 'text-brand-ink' }
+const NOTIF_ICON: Record<string, string> = { approval: 'text-warn', escalation: 'text-danger', followup: 'text-warn', validation: 'text-brand-ink', ticket: 'text-brand-ink' }
 
 export function NotificationBell() {
   const qc = useQueryClient()
@@ -414,11 +414,11 @@ export function NotificationBell() {
         onClick={() => setOpen((o) => !o)}
         aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
         aria-expanded={open}
-        className="relative grid h-8 w-8 place-items-center rounded-lg text-fg-muted hover:bg-white/[0.06] hover:text-fg"
+        className="relative grid h-8 w-8 place-items-center rounded-lg text-fg-muted hover:bg-fg/[0.06] hover:text-fg"
       >
         <Bell className="h-4 w-4" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 font-mono text-[9.5px] font-semibold text-white ring-2 ring-[#0b0b0f]">
+          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-fg px-1 font-sans text-[9.5px] font-semibold text-white ring-2 ring-sidebar">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
@@ -427,7 +427,7 @@ export function NotificationBell() {
         <motion.div
           initial={{ opacity: 0, y: -4, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          className="absolute left-0 top-10 z-50 w-[380px] overflow-hidden rounded-2xl max-md:fixed max-md:inset-x-3 max-md:top-14 max-md:w-auto border border-line-strong bg-surface-2 shadow-[0_24px_64px_-16px_rgb(0_0_0/0.8)]"
+          className="absolute left-0 top-10 z-50 w-[380px] overflow-hidden rounded-2xl max-md:fixed max-md:inset-x-3 max-md:top-14 max-md:w-auto border border-line-strong bg-surface shadow-[var(--shadow-pop)]"
           role="dialog"
           aria-label="Notifications"
         >
@@ -444,11 +444,11 @@ export function NotificationBell() {
               <div className="p-8 text-center text-[13px] text-fg-subtle">You're all caught up. Approvals, follow-ups and escalations show up here.</div>
             ) : (
               items.slice(0, 40).map((n) => (
-                <button key={n.id} type="button" onClick={() => go(n)} className={cn('flex w-full gap-3 border-b border-line px-4 py-3 text-left last:border-0 hover:bg-white/[0.03]', !n.read && 'bg-brand/[0.04]')}>
+                <button key={n.id} type="button" onClick={() => go(n)} className={cn('flex w-full gap-3 border-b border-line px-4 py-3 text-left last:border-0 hover:bg-fg/[0.03]', !n.read && 'bg-brand/[0.04]')}>
                   <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-brand')} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
-                      <span className={cn('text-[10.5px] font-semibold uppercase tracking-[0.08em]', NOTIF_ICON[n.kind] ?? 'text-fg-subtle')}>{n.kind}</span>
+                      <span className={cn('text-[12px] font-medium', NOTIF_ICON[n.kind] ?? 'text-fg-subtle')}>{n.kind}</span>
                       <span className="ml-auto shrink-0 text-[11px] text-fg-subtle">{timeAgo(n.created_at)}</span>
                     </span>
                     <span className="mt-0.5 block text-[13px] font-medium leading-snug text-fg">{n.title}</span>

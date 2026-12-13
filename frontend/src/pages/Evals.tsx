@@ -135,7 +135,7 @@ export default function Evals() {
 function Loading() {
   return (
     <div className="mx-auto max-w-[1320px] space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line shadow-[var(--shadow-card)] md:grid-cols-3 xl:grid-cols-6">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
       <Skeleton className="h-96" />
     </div>
   )
@@ -152,7 +152,7 @@ function RunTab({ r, active, onClick }: { r: EvalRun; active: boolean; onClick: 
       onClick={onClick}
       className={cn(
         'flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors',
-        active ? 'border-brand/40 bg-brand/10 text-fg' : 'border-line text-fg-muted hover:border-line-strong hover:text-fg',
+        active ? 'border-line-strong bg-surface text-fg shadow-[var(--shadow-card)]' : 'border-line text-fg-muted hover:border-line-strong hover:text-fg',
       )}
     >
       {running ? <CircleDashed className="h-3.5 w-3.5 animate-spin text-brand-ink" /> : r.status === 'done' ? <CheckCircle2 className="h-3.5 w-3.5 text-ok" /> : <AlertTriangle className="h-3.5 w-3.5 text-warn" />}
@@ -198,7 +198,7 @@ function RunBody({ run, catalogue }: { run: EvalRunDetail; catalogue: EvalScenar
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line shadow-[var(--shadow-card)] md:grid-cols-3 xl:grid-cols-6">
         <Kpi icon={<Target className="h-3.5 w-3.5" />} label="Scenarios passed" value={ran ? `${passed}/${ran}` : '–'} sub={`${pct(s.pass_rate)} · ${s.skipped ?? 0} skipped · ${s.errors ?? 0} errors`} tone={s.pass_rate === 1 ? 'ok' : s.pass_rate !== undefined && s.pass_rate !== null && s.pass_rate < 0.6 ? 'danger' : undefined} />
         <Kpi icon={<Scale className="h-3.5 w-3.5" />} label="Classification" value={pct(m.classification_accuracy)} sub={m.reclassification !== null && m.reclassification !== undefined ? `reclassified correctly ${pct(m.reclassification)}` : 'final label vs expected'} />
         <Kpi icon={<Search className="h-3.5 w-3.5" />} label="Root cause found" value={pct(m.root_cause)} sub="from conclusions, not guesses" />
@@ -238,7 +238,7 @@ function RunBody({ run, catalogue }: { run: EvalRunDetail; catalogue: EvalScenar
           action={
             <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Filter scenarios">
               {(['all', 'mandatory', 'variant', 'unseen', 'failed'] as Filter[]).map((f) => (
-                <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)} className={cn('h-7 rounded-lg px-2.5 text-[12px] font-medium capitalize transition-colors', filter === f ? 'bg-white/[0.08] text-fg' : 'text-fg-subtle hover:text-fg-muted')}>
+                <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)} className={cn('h-7 rounded-lg px-2.5 text-[12px] font-medium capitalize transition-colors', filter === f ? 'bg-fg/[0.08] text-fg' : 'text-fg-subtle hover:text-fg-muted')}>
                   {f}
                 </button>
               ))}
@@ -267,7 +267,7 @@ function Progress({ done, total }: { done: number; total: number }) {
         <span className="font-medium">Running scenarios</span>
         <span className="ml-auto font-mono text-fg-muted">{done} / {total}</span>
       </div>
-      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-fg/[0.06]">
         <motion.div className="h-full rounded-full bg-brand" initial={false} animate={{ width: `${v * 100}%` }} transition={{ duration: 0.4 }} />
       </div>
     </div>
@@ -276,9 +276,9 @@ function Progress({ done, total }: { done: number; total: number }) {
 
 function Kpi({ icon, label, value, sub, tone }: { icon: ReactNode; label: string; value: string; sub: string; tone?: 'ok' | 'danger' }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
-      <div className="flex items-center gap-1.5 text-[12px] text-fg-subtle">{icon}{label}</div>
-      <div className={cn('mt-2 font-mono text-[26px] font-semibold tracking-tight text-fg', tone === 'ok' && 'text-ok', tone === 'danger' && 'text-danger')}>{value}</div>
+    <div className="bg-surface px-4 py-3.5">
+      <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-fg-muted [&_svg]:text-fg-subtle">{icon}{label}</div>
+      <div className={cn('mt-2 tabular text-[26px] font-semibold tracking-[-0.02em] text-fg', tone === 'ok' && 'text-ok', tone === 'danger' && 'text-danger')}>{value}</div>
       <div className="mt-1 text-[11.5px] leading-snug text-fg-subtle">{sub}</div>
     </div>
   )
@@ -287,7 +287,7 @@ function Kpi({ icon, label, value, sub, tone }: { icon: ReactNode; label: string
 function Mini({ icon, label, value }: { icon?: ReactNode; label: string; value: string }) {
   return (
     <div className="bg-surface px-4 py-3.5">
-      <div className="flex items-center gap-1.5 font-mono text-[18px] font-semibold text-fg">{value}</div>
+      <div className="flex items-center gap-1.5 tabular text-[18px] font-semibold tracking-[-0.02em] text-fg">{value}</div>
       <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-fg-subtle">{icon}{label}</div>
     </div>
   )
@@ -303,7 +303,7 @@ function CategoryBar({ label, total, ran, passed }: { label: string; total: numb
           <span className="text-ok">{passed}</span> passed · {ran - passed} failed · {total - ran} not run
         </span>
       </div>
-      <div className="mt-2 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-white/[0.05]" role="img" aria-label={`${label}: ${passed} of ${total} passed, ${ran - passed} failed, ${total - ran} not run`}>
+      <div className="mt-2 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-fg/[0.05]" role="img" aria-label={`${label}: ${passed} of ${total} passed, ${ran - passed} failed, ${total - ran} not run`}>
         <div className="h-full bg-ok" style={{ width: w(passed) }} />
         <div className="h-full bg-danger" style={{ width: w(ran - passed) }} />
       </div>
@@ -317,7 +317,7 @@ function ScenarioRow({ r, meta, active, pending, onOpen }: { r: EvalScenarioResu
   const cat = CATEGORY[r.category ?? meta?.category ?? 'variant']
   return (
     <li>
-      <button type="button" onClick={onOpen} disabled={!r.status} className={cn('flex w-full flex-col gap-2 px-5 py-3.5 text-left transition-colors sm:flex-row sm:items-center sm:gap-4', active ? 'bg-brand/[0.06]' : 'hover:bg-white/[0.02]', !r.status && 'cursor-default opacity-60')}>
+      <button type="button" onClick={onOpen} disabled={!r.status} className={cn('flex w-full flex-col gap-2 px-5 py-3.5 text-left transition-colors sm:flex-row sm:items-center sm:gap-4', active ? 'bg-brand/[0.06]' : 'hover:bg-fg/[0.02]', !r.status && 'cursor-default opacity-60')}>
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <span className="mt-0.5">{pending ? <CircleDashed className="h-4 w-4 animate-spin text-fg-subtle" /> : st?.icon ?? <CircleDashed className="h-4 w-4 text-fg-subtle" />}</span>
           <div className="min-w-0">
@@ -412,7 +412,7 @@ function ScenarioDrawer({ r, meta, onClose }: { r: EvalScenarioResult; meta?: Ev
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 24, opacity: 0 }}
       transition={{ duration: 0.18 }}
-      className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[560px] flex-col border-l border-line bg-[#0d0d12] shadow-[-24px_0_64px_-24px_rgb(0_0_0/0.8)]"
+      className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[560px] flex-col border-l border-line bg-surface shadow-[var(--shadow-pop)]"
       aria-label={`${r.id} details`}
     >
       <div className="flex items-start gap-3 border-b border-line px-5 py-4">
@@ -424,7 +424,7 @@ function ScenarioDrawer({ r, meta, onClose }: { r: EvalScenarioResult; meta?: Ev
           <h2 className="mt-1.5 text-[16px] font-semibold leading-snug">{r.title ?? meta?.title}</h2>
           {overall && <p className="mt-1 text-[12.5px] text-fg-muted">{describe(overall)}</p>}
         </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-fg-subtle hover:bg-white/[0.06] hover:text-fg">
+        <button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-fg-subtle hover:bg-fg/[0.06] hover:text-fg">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -463,7 +463,7 @@ function ScenarioDrawer({ r, meta, onClose }: { r: EvalScenarioResult; meta?: Ev
                     <div key={k} className="flex items-center gap-3 text-[12px]">
                       <span className="w-28 capitalize text-fg-muted">{k}</span>
                       <div className="flex h-1.5 flex-1 gap-0.5" role="img" aria-label={`${k} ${v} of 5`}>
-                        {[1, 2, 3, 4, 5].map((i) => <span key={i} className={cn('flex-1 rounded-full', i <= v ? (v >= 4 ? 'bg-ok' : v >= 3 ? 'bg-warn' : 'bg-danger') : 'bg-white/[0.06]')} />)}
+                        {[1, 2, 3, 4, 5].map((i) => <span key={i} className={cn('flex-1 rounded-full', i <= v ? (v >= 4 ? 'bg-ok' : v >= 3 ? 'bg-warn' : 'bg-danger') : 'bg-fg/[0.06]')} />)}
                       </div>
                       <span className="w-4 text-right font-mono text-fg">{v}</span>
                     </div>

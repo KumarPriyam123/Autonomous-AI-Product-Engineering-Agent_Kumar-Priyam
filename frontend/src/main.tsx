@@ -5,6 +5,8 @@ import { BrowserRouter } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import App from './App'
 import { AuthProvider } from './lib/auth'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -17,7 +19,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <AuthProvider>
           <App />
-          <Toaster theme="dark" position="bottom-right" toastOptions={{ style: { background: '#15151c', border: '1px solid rgb(255 255 255 / 0.1)' } }} />
+          <Toaster theme="light" position="bottom-right" toastOptions={{ style: { background: '#ffffff', border: '1px solid #d6d6d1', borderRadius: 8, fontFamily: 'inherit' } }} />
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

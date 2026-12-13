@@ -50,7 +50,7 @@ export default function Cases() {
         actions={<Button icon={<Plus className="h-4 w-4" />} onClick={() => navigate('/cases/new')}>New request</Button>}
       >
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <div className="flex rounded-[10px] border border-line bg-surface p-0.5">
+          <div className="flex rounded-md border border-line bg-surface p-0.5">
             {FILTERS.map((f) => (
               <button
                 key={f.id}
@@ -58,7 +58,7 @@ export default function Cases() {
                 onClick={() => setFilter(f.id)}
                 className={cn(
                   'h-7 rounded-lg px-3 text-[12.5px] font-medium transition-colors',
-                  filter === f.id ? 'bg-white/[0.08] text-fg' : 'text-fg-subtle hover:text-fg-muted',
+                  filter === f.id ? 'bg-fg/[0.08] text-fg' : 'text-fg-subtle hover:text-fg-muted',
                 )}
               >
                 {f.label}
@@ -66,7 +66,7 @@ export default function Cases() {
             ))}
           </div>
           {canSeeAll && (
-            <div className="flex rounded-[10px] border border-line bg-surface p-0.5">
+            <div className="flex rounded-md border border-line bg-surface p-0.5">
               {(['all', 'mine'] as const).map((s) => (
                 <button
                   key={s}
@@ -74,7 +74,7 @@ export default function Cases() {
                   onClick={() => setScope(s)}
                   className={cn(
                     'h-7 rounded-lg px-3 text-[12.5px] font-medium capitalize transition-colors',
-                    scope === s ? 'bg-white/[0.08] text-fg' : 'text-fg-subtle hover:text-fg-muted',
+                    scope === s ? 'bg-fg/[0.08] text-fg' : 'text-fg-subtle hover:text-fg-muted',
                   )}
                 >
                   {s === 'all' ? 'Everyone' : 'Mine'}
@@ -116,13 +116,13 @@ function CaseRow({ c, i }: { c: CaseSummary; i: number }) {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: Math.min(i * 0.02, 0.2) }}>
       <Link
         to={`/cases/${c.id}`}
-        className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 border-b lg:grid-cols-[minmax(0,1fr)_180px_auto] border-line px-5 py-3.5 transition-colors last:border-0 hover:bg-white/[0.025]"
+        className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 border-b lg:grid-cols-[minmax(0,1fr)_180px_auto] border-line px-5 py-3.5 transition-colors last:border-0 hover:bg-fg/[0.025]"
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             {c.agent_busy && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" />}
             <span className="shrink-0 font-mono text-[12px] text-fg-subtle">{c.key}</span>
-            <span className="truncate text-[14px] font-medium text-fg group-hover:text-white">{c.title}</span>
+            <span className="truncate text-[14px] font-medium text-fg">{c.title}</span>
           </div>
           <div className="mt-1 flex items-center gap-2 text-[12px] text-fg-subtle">
             <Avatar name={c.requester.name} color={c.requester.avatar_color} size={16} />
