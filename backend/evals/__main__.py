@@ -11,6 +11,10 @@ from pathlib import Path
 
 def _isolate(workdir: Path) -> str:
     """Point the app at a throwaway database before anything imports ``app.db``. Returns the app's own DB URL."""
+    if "app.db" in sys.modules:
+        # app.db builds its engine at import time; a run would then reset the app's own database, not a throwaway one
+        raise RuntimeError("app.db was imported before the eval database was isolated, so this run would wipe the "
+                           "app's own database. Import only evals.__main__ and let main() load the rest.")
     from app.config import get_settings
 
     store_url = get_settings().database_url

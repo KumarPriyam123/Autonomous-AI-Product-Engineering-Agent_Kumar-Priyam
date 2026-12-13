@@ -126,18 +126,24 @@ def test_metrics_pass_and_fail_where_they_should():
 def test_cli_scripted_run_stores_results_and_writes_report(tmp_path):
     store = tmp_path / "store.db"
     md, js = tmp_path / "EVAL.md", tmp_path / "latest.json"
+    # Patch the report paths only after _isolate(): importing evals.report first would import app.db against the
+    # app's own database, and the run would reset it (it did, wiping a developer's local eval history).
     code = (
-        "import sys; from evals import __main__ as m, report; "
-        f"report.REPORT_MD = __import__('pathlib').Path(r'{md}'); "
-        "import evals.store as st; "
-        f"st.LATEST_JSON = __import__('pathlib').Path(r'{js}'); "
-        "orig = report.write; "
-        f"report.write = lambda p, s: orig(p, s, md_path=report.REPORT_MD, json_path=st.LATEST_JSON); "
+        "import pathlib, sys; from evals import __main__ as m\n"
+        "iso = m._isolate\n"
+        "def patched(w):\n"
+        "    url = iso(w)\n"
+        "    from evals import report; import evals.store as st\n"
+        f"    report.REPORT_MD, st.LATEST_JSON = pathlib.Path(r'{md}'), pathlib.Path(r'{js}')\n"
+        "    orig = report.write\n"
+        "    report.write = lambda p, s: orig(p, s, md_path=report.REPORT_MD, json_path=st.LATEST_JSON)\n"
+        "    return url\n"
+        "m._isolate = patched\n"
         f"sys.exit(m.main(['run', '--only', 'm3-calling-hours', 'u02-dialer-slow-evening', '--report', "
         f"'--store-url', r'sqlite:///{store.as_posix()}', '--workdir', r'{tmp_path / 'work'}']))"
     )
     env = {"PATH": "/usr/bin:/bin", "LLM_PROVIDER": "fake", "GITHUB_TOKEN": "", "KNOWLEDGE_EMBEDDINGS": "false",
-           "JWT_SECRET": "test-secret-that-is-at-least-32-bytes-long", "HOME": str(tmp_path)}
+           "DATABASE_URL": f"sqlite:///{(tmp_path / 'app.db').as_posix()}", "JWT_SECRET": "test-secret-that-is-at-least-32-bytes-long", "HOME": str(tmp_path)}
     p = subprocess.run([sys.executable, "-c", code], cwd=BACKEND, env=env, capture_output=True, text=True,
                        timeout=300)
     assert p.returncode == 0, p.stdout[-2000:] + p.stderr[-3000:]
@@ -206,3 +212,13 @@ def test_api_scripted_run_end_to_end(client):
     detail = client.get(f"/api/evals/runs/{rid}", headers=admin).json()
     assert detail["summary"]["passed"] == 1
     assert detail["results"][0]["id"] == "m5-emi-rounding"
+
+
+def test_isolate_refuses_when_app_db_is_already_bound(tmp_path):
+    import pytest
+
+    import app.db  # noqa: F401  (bound to the test database, as an early import would bind the app's own)
+    from evals.__main__ import _isolate
+
+    with pytest.raises(RuntimeError, match="wipe"):
+        _isolate(tmp_path)
