@@ -12,9 +12,11 @@ from app.llm.base import LLMError, LLMResponse, Turn, Usage
 class APIError(Exception):
     """Shaped like google-genai's APIError (code + details) without importing the SDK."""
 
-    def __init__(self, code: int, quota_ids: list[str] | None = None, retry: str | None = None):
+    def __init__(self, code: int, quota_ids: list[str] | None = None, retry: str | None = None,
+                 status: str | None = None):
         super().__init__(f"{code} error")
         self.code = code
+        self.status = status
         details: list[dict[str, Any]] = []
         if quota_ids:
             details.append({"@type": "QuotaFailure", "violations": [{"quotaId": q} for q in quota_ids]})
@@ -66,6 +68,9 @@ def test_classify_error():
         == ("rate_limited", 20.0)
     assert R.classify_error(APIError(400))[0] == "fatal"
     assert R.classify_error(APIError(404))[0] == "unavailable"
+    assert R.classify_error(APIError(400, status="FAILED_PRECONDITION"))[0] == "blocked"
+    assert R.classify_error(APIError(403))[0] == "blocked"
+    assert R.classify_error(APIError(401))[0] == "blocked"
     assert R.classify_error(APIError(503))[0] == "transient"
     assert R.classify_error(TimeoutError())[0] == "transient"
 
@@ -115,3 +120,25 @@ def test_whole_chain_exhausted_raises():
     p = Provider({m: [daily] for m in ("agent-1", "agent-2", "agent-3", "cheap-1")})
     with pytest.raises(LLMError, match="No model with quota left"):
         call(R.LLMRouter(p), "agent")
+
+
+def test_region_block_skips_the_whole_provider_and_falls_back(chains, monkeypatch):
+    """Gemini answers 400 FAILED_PRECONDITION ("User location is not supported") from unsupported cloud regions:
+    every Gemini model will refuse, so skip them all and go straight to the other provider."""
+    monkeypatch.setattr(chains, "llm_fallback_agent", "agent-2, nim:vendor/model")
+    blocked = APIError(400, status="FAILED_PRECONDITION")
+    gemini = Provider({"agent-1": [blocked]})
+    nim = Provider({})
+    router = R.LLMRouter(gemini, {"nim": nim})
+    assert call(router, "agent").model == "nim:vendor/model"
+    assert gemini.calls == ["agent-1"]  # agent-2 and cheap-1 are not tried: same provider
+    assert call(router, "agent").model == "nim:vendor/model"
+    assert gemini.calls == ["agent-1"] and nim.calls == ["vendor/model", "vendor/model"]
+    assert {"agent-1", "agent-2", "cheap-1"} <= set(router.available())
+
+
+def test_region_block_with_no_other_provider_raises():
+    p = Provider({"agent-1": [APIError(400, status="FAILED_PRECONDITION")]})
+    with pytest.raises(LLMError, match="No model with quota left"):
+        call(R.LLMRouter(p), "agent")
+    assert p.calls == ["agent-1"]

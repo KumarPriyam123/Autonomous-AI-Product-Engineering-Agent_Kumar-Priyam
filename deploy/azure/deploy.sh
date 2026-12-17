@@ -51,7 +51,8 @@ is_allowed() { [[ -z "$allowed" ]] || grep -qx "$1" <<<"$allowed"; }
 if [[ -n "$existing_rg_location" && -z "$LOCATION" ]]; then
   LOCATION="$existing_rg_location"            # keep an earlier run's group where it is
 elif [[ -z "$LOCATION" ]]; then
-  for candidate in centralindia southindia westindia eastasia southeastasia uaenorth koreacentral japaneast eastus2 eastus; do
+  # eastasia (Hong Kong) comes last: the Gemini API refuses calls from there ("User location is not supported").
+  for candidate in centralindia southindia westindia koreacentral japaneast southeastasia uaenorth eastus2 eastus eastasia; do
     if is_allowed "$candidate"; then LOCATION="$candidate"; break; fi
   done
   [[ -n "$LOCATION" ]] || LOCATION="$(head -n1 <<<"$allowed")"
