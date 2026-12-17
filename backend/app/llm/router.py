@@ -35,30 +35,48 @@ FREE_PREFIXES = ("nim:",)  # NVIDIA's hosted trial endpoints don't bill per toke
 
 
 MAX_RATE_WAITS = 6
-FAILING_SKIP_S = 120.0  # how long a model that keeps failing (not out of quota) is skipped
+FAILING_SKIP_S = 120.0
+BLOCKED_SKIP_S = 6 * 3600.0  # provider refuses this deployment outright (region, bad or revoked key)  # how long a model that keeps failing (not out of quota) is skipped
 MAX_RATE_WAIT_S = 65.0
 
 
 class _QuotaExhausted(Exception):
     """The model can't serve calls for a while (quota gone, or the model doesn't exist for this key)."""
 
-    def __init__(self, retry_s: float | None, msg: str, kind: str = "Quota used up"):
+    def __init__(self, retry_s: float | None, msg: str, kind: str = "Quota used up", provider_wide: bool = False):
         super().__init__(msg)
         self.retry_s = retry_s
         self.kind = kind
+        self.provider_wide = provider_wide  # every model of this provider is affected, not just this one
 
 
 def _short(exc: Exception | None) -> str:
     return str(exc)[:300] if exc else ""
 
 
+def _error_status(exc: Exception) -> str:
+    """The provider's status word (``FAILED_PRECONDITION``, ``PERMISSION_DENIED``...), when it gives one."""
+    status = getattr(exc, "status", None)
+    if isinstance(status, str) and status:
+        return status.upper()
+    details = getattr(exc, "details", None)
+    err = details.get("error", {}) if isinstance(details, dict) else {}
+    status = err.get("status") if isinstance(err, dict) else None
+    return status.upper() if isinstance(status, str) else ""
+
+
 def classify_error(exc: Exception) -> tuple[str, float | None]:
-    """Sort a provider error into ``quota_exhausted`` (daily/no quota: fall back), ``unavailable`` (404: fall back), ``rate_limited`` (per-minute:
-    wait and retry), ``fatal`` (4xx: don't retry) or ``transient`` (5xx, network: retry with backoff).
+    """Sort a provider error into ``quota_exhausted`` (daily/no quota: fall back), ``unavailable`` (404: fall back),
+    ``blocked`` (the provider refuses this deployment: region not supported, bad or revoked key; skip every model of
+    that provider and fall back), ``rate_limited`` (per-minute: wait and retry), ``fatal`` (other 4xx: don't retry)
+    or ``transient`` (5xx, network: retry with backoff).
     Reads google-genai's ``APIError`` by duck typing so other providers and fakes still work."""
     code = getattr(exc, "code", None)
     if not isinstance(code, int):
         return "transient", None
+    if code in (401, 403) or (code == 400 and _error_status(exc) in ("FAILED_PRECONDITION", "PERMISSION_DENIED")):
+        # e.g. Gemini's "User location is not supported for the API use." from an unsupported cloud region
+        return "blocked", BLOCKED_SKIP_S
     if code == 429:
         retry_s: float | None = None
         quota_ids: list[str] = []
@@ -146,8 +164,12 @@ class LLMRouter:
                                          response_schema=response_schema, temperature=temperature,
                                          max_output_tokens=max_output_tokens)
             except _QuotaExhausted as exc:
+                until = time.monotonic() + min(exc.retry_s or 3600.0, 6 * 3600.0)
+                route = self._provider(model)
+                same = [m for m in chain if exc.provider_wide and route and self._same_provider(m, route[0])]
                 with self._lock:
-                    self._exhausted_until[model] = time.monotonic() + min(exc.retry_s or 3600.0, 6 * 3600.0)
+                    for m in same or [model]:
+                        self._exhausted_until[m] = until
                 log.warning("LLM model %s skipped (%s); trying the next in the %s chain", model, exc.kind, tier)
                 last = LLMError(f"{exc.kind} for {model}: {exc}")
         raise LLMError(f"No model with quota left for tier {tier} (tried {', '.join(chain)})"
@@ -174,6 +196,10 @@ class LLMRouter:
             p = self.extra.get(prefix)
             return (prefix, p, rest) if p is not None else None
         return ("default", self.provider, model)
+
+    def _same_provider(self, model: str, key: str) -> bool:
+        route = self._provider(model)
+        return route is not None and route[0] == key
 
     def available(self) -> dict[str, float]:
         """Models currently skipped, with seconds until they are tried again (for the admin screen and logs)."""
@@ -205,6 +231,9 @@ class LLMRouter:
                 if kind in ("quota_exhausted", "unavailable"):
                     raise _QuotaExhausted(retry_s, _short(exc), "Quota used up" if kind == "quota_exhausted"
                                           else "Model unavailable") from exc
+                if kind == "blocked":
+                    raise _QuotaExhausted(retry_s, _short(exc), "Provider refused this deployment",
+                                          provider_wide=True) from exc
                 if kind == "rate_limited" and rate_waits < MAX_RATE_WAITS:
                     # per-minute limit: wait as long as the API asks, without burning a retry or the breaker
                     rate_waits += 1
